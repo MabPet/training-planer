@@ -27,7 +27,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(CORE_FILES))
+      .then((cache) => cache.addAll(CORE_FILES.map((url) => new Request(url, { cache: "no-cache" }))))
       .then(() => self.skipWaiting()) // use the new service worker right away
   );
 });
@@ -43,7 +43,7 @@ self.addEventListener("message", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
       // one by one, so one missing file does not stop the others
-      Promise.all(ownFiles.map((url) => cache.add(url).catch(() => {})))
+      Promise.all(ownFiles.map((url) => cache.add(new Request(url, { cache: "no-cache" })).catch(() => {})))
     )
   );
 });
@@ -57,7 +57,10 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(request, { ignoreSearch: true });
 
-      const download = fetch(request)
+      // "no-cache": always ask the server if there is a newer file, instead of using the
+      // browser's own short-term copy (GitHub Pages allows browsers to keep files for
+      // 10 minutes, which would delay updates). An unchanged file is not downloaded again.
+      const download = fetch(request, { cache: "no-cache" })
         .then((response) => {
           if (response.ok) cache.put(request, response.clone());
           return response;
