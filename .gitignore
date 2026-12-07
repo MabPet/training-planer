@@ -1,0 +1,20 @@
+# Files that do not belong in the repository
+
+# operating system
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# editors
+.vscode/
+.idea/
+*.swp
+
+# personal Claude Code settings (launch.json is shared on purpose)
+.claude/settings.local.json
+
+# later: build output of the Android and desktop apps
+android/app/build/
+android/.gradle/
+src-tauri/target/
+node_modules/

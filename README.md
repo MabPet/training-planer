@@ -1,0 +1,201 @@
+# Training Planer
+
+Create interval timers (HIIT), strength, breathing and meditation sessions and
+plan them in a repeating training plan. Works offline on every device.
+
+Free and open source (GPL-3.0). No ads, no tracking, no accounts.
+
+> Status: early development. You can create, edit, duplicate, delete, reorder and run sessions,
+> plan them in training plans and see them in a calendar. It can be installed as an offline
+> web app.
+> Four example sessions are included (Tabata, Tabata 3 sets, Wim Hof breathing, Push-ups & squats).
+> The sync folder and the Android and desktop apps are not built yet.
+
+## Home page
+
+The app opens on the home page:
+
+- **Today**: big buttons that start the sessions planned for today right away.
+- **This week**: sessions without a fixed day (e.g. "2x HIIT per week") that are still open.
+- **Menu**: **Sessions**, **Training plan** and **Calendar**.
+
+Today and This week are filled from all **active** training plans. Sessions already done
+today show a ✓.
+
+## Calendar
+
+The **Calendar** page shows a month. Each day lists its sessions:
+**✓ done** (green), **● planned** (blue) and **✕ missed** (red). On phones the days show
+coloured dots instead of names.
+
+- **‹ ›** change the month, **Today** jumps back to today.
+- Tap a day to see its details below the month: planned, done and missed sessions, and how
+  many flexible sessions are done in that week (or unit). Today's sessions and missed ones
+  that can still be caught up have a **▶ Start** button.
+- Keyboard: arrow keys move between days, Page Up / Page Down change the month,
+  Home / End go to the start / end of the week.
+
+## Training plans
+
+On the **Training plan** page, press **+ New plan**:
+
+- **Repeats**: *every week* (choose the day the week starts), or *every few days from a
+  start date* (e.g. every 10 days from 2026-12-01). One such period is called a *unit*.
+- **On fixed days**: a session on certain days of the unit (e.g. Monday, Wednesday and
+  Friday), with an optional time. Tap the days to choose them, or press **Every day**.
+- **Flexible**: a session to do any day in the unit, e.g. "HIIT 2 times per week".
+- **Active**: several plans can be active at the same time (e.g. running + strength).
+  Switch a plan off with its **Active** checkbox.
+
+A session counts as **done** when its Finished screen appears. If you ended it early
+(with ▶| or the held ▶▶|), the app asks "Count it as done?". A fixed session that was
+missed stays under **This week** until the unit ends, so you can still catch up.
+Deleting a plan keeps your sessions and the list of finished sessions.
+
+Each page has its own address (`#/sessions`, `#/plan`, `#/calendar`), so the browser's back
+button works. **← Home** in the top bar (or the app name) goes back to the home page.
+
+## Sessions
+
+- **+ New session** creates a session, **✎ Edit** changes one.
+- Every session needs its own name ("HIIT" and "hiit" count as the same name), so they
+  can be told apart, e.g. in a training plan.
+- **⧉ Duplicate** makes a copy named "… (copy)", "… (copy 2)", … (placed right below the original), **🗑 Delete** removes a
+  session (after asking).
+- **Change the order**: drag a card by its **⠿** handle, or use its **↑ ↓** buttons.
+  The order is saved.
+- Sessions are saved in the browser (IndexedDB), on your device only.
+- The example sessions are added the first time the app starts. After that they are
+  normal sessions: you can change or delete them.
+
+### The editor
+
+There are two ways to edit a session. Switch between them with the **Blocks** / **Code** tabs;
+both change the same session.
+
+- **Blocks**: add timed, button, breathing and loop blocks with the **+** buttons.
+  Each block has ↑ ↓ (move), ⧉ (duplicate) and ✕ (delete). A loop contains its own blocks.
+  - **Drag and drop**: grab a block at its **⠿** handle and drop it where the blue line shows,
+    also into or out of loops. Drop it on the lower half of a loop's header to put it at the
+    top of that loop. A dragged loop takes everything inside it along. `Esc` cancels.
+  - **↑ ↓** also move blocks into and out of loops: ↑ on the first block in a loop moves it
+    out (above the loop), ↑ below a loop moves it into that loop (at the end); ↓ works the
+    same way downwards.
+  Inside a loop you can give an interval several names (one per round) and tick
+  **Skip in last round**.
+- **Code**: write the session as text (see below). Mistakes are shown with their line number
+  at the bottom. You can only save or switch to Blocks when the code has no mistakes.
+
+The bar at the bottom shows the length of the session, or what is wrong.
+
+## Using the timer
+
+- The **back button** (browser or Android) never jumps out of the app by accident: in an
+  editor it works like **Cancel**, on the running screen it pauses and asks
+  "Stop this session?", and in a question dialog it answers **Cancel**.
+- **Start** a session on its card.
+- While running: **Pause** (or the Space bar). On a button step, press **Done ✓** when you are finished.
+- While paused:
+  - **▶ Play**: continue
+  - **|◀◀**: beginning of the session
+  - **|◀**: beginning of this interval (press again: previous interval)
+  - **▶|**: next interval
+  - **▶▶|** (red): end the session. Press and hold it for 1 second, so it cannot happen by accident.
+- Beeps in the last 3 seconds and when a new interval starts. On the **Settings** page
+  (⚙ button) you can change the number of countdown seconds (1 to 10) or switch the
+  countdown beeps off. The screen also flashes
+  (for people who cannot hear the beep), phones vibrate, and screen readers announce each interval.
+- **Breathing sound**: during breathing intervals a soft "air" sound rises while you breathe in
+  and falls while you breathe out, so you can follow the breaths without looking.
+  Switch it on or off on the **Settings** page (there you can also listen to one breath).
+- **Read interval names aloud**: switch it on on the **Settings** page (⚙ button at the top,
+  next to the theme button). You can choose a voice and test it. Only voices installed on
+  your device are used, never online voices, so nothing leaves your device.
+  Not yet in the Android app; on Linux you may have to install voices first.
+- The screen stays on while the timer screen is open (in browsers that support it).
+
+## Run it on your computer
+
+The app uses JavaScript modules, which browsers only load from a web server
+(double-clicking `index.html` does not work). Python has a small built-in one:
+
+```powershell
+python -m http.server 8000 --directory www
+```
+
+Then open <http://localhost:8000> in your browser. Stop the server with `Ctrl+C`.
+
+### Offline and installing
+
+After the first visit the app works **without internet**: a *service worker* (`www/sw.js`)
+keeps a copy of all app files in the browser. Your data is stored in the browser anyway.
+
+- **Install it** (Chrome / Edge): the install icon in the address bar, or the menu
+  → *Install Training Planer*. On Android Chrome: menu → *Add to home screen* / *Install app*.
+  It then opens in its own window with its own icon.
+- **Updates**: the saved copy is used first and updated in the background, so a new version
+  shows up at the **next** start. While developing, press **Ctrl+F5**: that always loads the
+  newest files.
+
+## Session code
+
+Sessions can be written as short text, one item per line:
+
+```
+10 Get ready                  # timed interval: seconds (or m:ss, e.g. 1:30) + name
+8x {                          # repeat 8 times
+  20 [Push-ups, Squats]       # list of names: the next name in every round
+  10 Rest !last               # !last: left out in the last round (no rest at the end)
+}
+b 10 push-ups                 # button interval: counts up until you press the button
+breath 1.5 1.5 30 Breathe     # breathing: seconds in, seconds out, number of breaths
+```
+
+Options like `!last` go at the end of a line (for a loop: after its `}`).
+Everything after `#` is a comment. A name may be left out (a default name is used).
+Names with special characters (`, [ ] # !`) can be put in "double quotes", e.g.
+`b ["Rest, then squats", Squats]`.
+
+Loops can have a name, which the timer shows instead of "Round":
+
+```
+10x Warm-up {                 # shown as "Warm-up 3 / 10"
+  30 Jumping jacks
+}
+```
+
+Loops can be inside loops. For example 3 Tabata sets with a 2 minute rest in between:
+
+```
+3x Set {
+  8x {
+    20 Work
+    10 Rest !last
+  }
+  120 Long rest !last
+}
+```
+
+The timer then shows both loops, outer first: "Set 2 / 3 › Round 5 / 8".
+Without names: "Round 2 / 3 › 5 / 8".
+
+## Project folders
+
+| Folder        | What is inside                                       |
+|---------------|------------------------------------------------------|
+| `www/`        | The whole app (HTML, CSS, JavaScript)                |
+| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs |
+| `www/css/`    | Styles, light and dark theme                         |
+| `www/icons/`  | App icons (192 and 512 pixels, and a "maskable" one for Android) |
+| `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |
+
+Later: `android/` (Capacitor) and `src-tauri/` (desktop app) only for packaging.
+
+## License
+
+Training Planer is free software: you can redistribute it and/or modify it under the terms
+of the **GNU General Public License version 3** (GPL-3.0), or (at your option) any later
+version. It comes **without any warranty**. The full text is in [LICENSE](LICENSE).
+
+In short: everyone may use, study, share and change the app. Whoever shares a changed
+version must also share its source code under the same license.

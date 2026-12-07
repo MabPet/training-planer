@@ -1,0 +1,296 @@
+// Main file of the app: starts everything when the page loads.
+
+import { presets } from "./presets.js";
+import { describeItems } from "./session-code.js";
+import { startSession } from "./run-screen.js";
+import { openEditor } from "./editor.js";
+import { getAllSessions, putSession, getMeta, setMeta, newId } from "./db.js";
+import { confirmDialog } from "./dialog.js";
+import { startListDrag } from "./list-drag.js";
+import { renderHome } from "./home.js";
+import { otherSessionNames, copyName } from "./names.js";
+import { renderPlanPage } from "./plan-page.js";
+import { renderCalendar } from "./calendar.js";
+import { setupSettingsPage, renderSettingsPage } from "./settings.js";
+import { unlockAudio, previewBreath } from "./sound.js";
+
+// ---------- Pages (Home, Sessions, Training plan, Calendar) ----------
+//
+// The part after "#" in the address decides which page is shown:
+//   #/  -> Home     #/sessions -> Sessions     #/plan -> Training plan     #/calendar -> Calendar
+//   #/settings -> Settings
+// Because the address changes, the browser's back button (and Android's) works.
+
+const PAGES = {
+  "": { id: "page-home", title: "Training Planer" },
+  sessions: { id: "page-sessions", title: "Sessions" },
+  plan: { id: "page-plan", title: "Training plans" },
+  calendar: { id: "page-calendar", title: "Calendar" },
+  settings: { id: "page-settings", title: "Settings" },
+};
+
+function currentPageName() {
+  const name = location.hash.replace(/^#\/?/, "");
+  return name in PAGES ? name : "";
+}
+
+async function showPage(moveFocus) {
+  const name = currentPageName();
+  for (const [key, page] of Object.entries(PAGES)) {
+    document.getElementById(page.id).hidden = key !== name;
+  }
+  document.getElementById("back-home").hidden = name === "";
+  document.title = name === "" ? "Training Planer" : `${PAGES[name].title} – Training Planer`;
+
+  if (name === "") await renderHome();
+  if (name === "sessions") await refreshList();
+  if (name === "plan") await renderPlanPage();
+  if (name === "calendar") await renderCalendar();
+  if (name === "settings") renderSettingsPage();
+
+  // screen readers: start reading at the new page's heading
+  if (moveFocus) {
+    const heading = document.querySelector(`#${PAGES[name].id} h2`);
+    if (heading) heading.focus();
+  }
+  window.scrollTo(0, 0);
+}
+
+// ---------- Theme (system / light / dark) ----------
+
+const THEMES = ["system", "light", "dark"];
+
+function applyTheme(theme) {
+  if (theme === "system") {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = theme;
+  }
+  const button = document.getElementById("theme-button");
+  button.setAttribute("aria-label", `Theme: ${theme}. Press to change.`);
+  button.title = `Theme: ${theme}`;
+}
+
+function setupThemeButton() {
+  let theme = localStorage.getItem("theme") || "system";
+  applyTheme(theme);
+  document.getElementById("theme-button").addEventListener("click", () => {
+    // go to the next theme in the list
+    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+    localStorage.setItem("theme", theme);
+    applyTheme(theme);
+  });
+}
+
+// ---------- Example sessions ----------
+
+// The first time the app starts, the example sessions are copied into the database.
+// After that they are normal sessions: they can be edited and deleted.
+async function addPresetsOnce() {
+  if (await getMeta("presetsAdded")) return;
+  for (const preset of presets) await putSession(structuredClone(preset));
+  await setMeta("presetsAdded", true);
+}
+
+// ---------- Session list ----------
+
+// The order of the sessions is saved as a list of ids ("sessionOrder").
+// Sessions that are not in that list yet come at the end, sorted by name.
+let shownIds = []; // ids of the sessions in the order they are shown right now
+
+async function getSessionsInOrder() {
+  const sessions = (await getAllSessions()).filter((s) => !s.deleted);
+  const order = (await getMeta("sessionOrder")) || [];
+  const position = (id) => (order.includes(id) ? order.indexOf(id) : Infinity);
+  return sessions.sort(
+    (a, b) => position(a.id) - position(b.id) || a.name.localeCompare(b.name)
+  );
+}
+
+function saveOrder(ids) {
+  return setMeta("sessionOrder", ids);
+}
+
+// Draws the list again from the database.
+// focusId: id of a session whose card gets the keyboard focus afterwards,
+// focusSelector: which button on that card (default: Edit).
+async function refreshList(focusId = null, focusSelector = ".edit-button") {
+  const sessions = await getSessionsInOrder();
+  shownIds = sessions.map((s) => s.id);
+
+  const list = document.getElementById("session-list");
+  list.innerHTML = "";
+  if (sessions.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty-hint";
+    empty.textContent = 'No sessions yet. Press "+ New session" to create one.';
+    list.append(empty);
+  }
+  sessions.forEach((session, index) => list.append(renderCard(session, index, sessions.length)));
+
+  if (focusId) {
+    const card = list.querySelector(`[data-session-id="${focusId}"]`);
+    const button = card && (card.querySelector(`${focusSelector}:not(:disabled)`) || card.querySelector(".edit-button"));
+    if (button) button.focus();
+  }
+}
+
+// Moves the session at position `from` to position `to` and saves the new order.
+async function moveSession(from, to, focusSelector) {
+  const ids = [...shownIds];
+  const [id] = ids.splice(from, 1);
+  ids.splice(to, 0, id);
+  await saveOrder(ids);
+  await refreshList(focusSelector ? id : null, focusSelector);
+  const card = document.querySelector(`[data-session-id="${id}"]`);
+  if (card) card.classList.add("just-moved");
+}
+
+function moveButton(symbol, label, className, disabled, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "icon-button " + className;
+  button.textContent = symbol;
+  button.disabled = disabled;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function smallButton(text, label, className, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "card-button " + className;
+  button.textContent = text;
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function renderCard(session, index, count) {
+  const li = document.createElement("li");
+  li.className = "card";
+  li.dataset.sessionId = session.id;
+
+  // header: drag handle, name, ↑ ↓
+  const handle = document.createElement("div");
+  handle.className = "drag-handle";
+  handle.textContent = "⠿";
+  handle.title = "Drag to change the order";
+  handle.setAttribute("aria-hidden", "true"); // keyboard and screen reader users use ↑ ↓
+  handle.addEventListener("pointerdown", (e) =>
+    startListDrag(e, li, document.getElementById("session-list"), (from, to) => moveSession(from, to))
+  );
+
+  const title = document.createElement("h3");
+  title.textContent = session.name;
+
+  const moves = document.createElement("div");
+  moves.className = "card-moves";
+  moves.append(
+    moveButton("↑", `Move ${session.name} up`, "move-up", index === 0, () =>
+      moveSession(index, index - 1, ".move-up")
+    ),
+    moveButton("↓", `Move ${session.name} down`, "move-down", index === count - 1, () =>
+      moveSession(index, index + 1, ".move-down")
+    )
+  );
+
+  const head = document.createElement("div");
+  head.className = "card-head";
+  head.append(handle, title, moves);
+
+  const meta = document.createElement("p");
+  meta.className = "meta";
+  meta.textContent = describeItems(session.items);
+
+  const startButton = document.createElement("button");
+  startButton.type = "button";
+  startButton.className = "big-button primary start-button";
+  startButton.textContent = "▶ Start";
+  startButton.setAttribute("aria-label", `Start ${session.name}`);
+  // after the session, put the keyboard focus back on this button
+  startButton.addEventListener("click", () => startSession(session, () => startButton.focus()));
+
+  const actions = document.createElement("div");
+  actions.className = "card-actions";
+  actions.append(
+    smallButton("✎ Edit", `Edit ${session.name}`, "edit-button", () => editSession(session)),
+    smallButton("⧉ Duplicate", `Duplicate ${session.name}`, "", () => duplicateSession(session)),
+    smallButton("🗑 Delete", `Delete ${session.name}`, "danger-text", () => deleteSession(session))
+  );
+
+  li.append(head, meta, startButton, actions);
+  return li;
+}
+
+// ---------- Actions ----------
+
+function editSession(session) {
+  openEditor(session, (saved) => refreshList(saved ? saved.id : session.id));
+}
+
+function newSession() {
+  openEditor(null, (saved) => {
+    if (saved) refreshList(saved.id);
+    else document.getElementById("btn-new-session").focus();
+  });
+}
+
+async function duplicateSession(session) {
+  const copy = structuredClone(session);
+  copy.id = newId();
+  copy.name = copyName(session.name, await otherSessionNames());
+  copy.updatedAt = Date.now();
+  await putSession(copy);
+  // the copy goes right below the original
+  const ids = [...shownIds];
+  ids.splice(ids.indexOf(session.id) + 1, 0, copy.id);
+  await saveOrder(ids);
+  await refreshList(copy.id);
+}
+
+async function deleteSession(session) {
+  const ok = await confirmDialog(`Delete "${session.name}"? This cannot be undone.`, "Delete", true);
+  if (!ok) return;
+  // keep a small "deleted" entry, so the sync (later) does not bring the session back
+  await putSession({ id: session.id, name: session.name, items: [], deleted: true, updatedAt: Date.now() });
+  await refreshList();
+  document.getElementById("btn-new-session").focus();
+}
+
+// ---------- Start ----------
+
+setupThemeButton();
+document.getElementById("btn-new-session").addEventListener("click", newSession);
+setupSettingsPage({
+  previewBreath: () => {
+    unlockAudio();
+    previewBreath(2, 2);
+  },
+});
+window.addEventListener("hashchange", () => showPage(true));
+await addPresetsOnce();
+await showPage(false);
+
+// ---------- Offline (service worker, see sw.js) ----------
+//
+// Only when the app comes from a web address (http / https). The Android and desktop
+// apps have their files on the device anyway.
+async function setupOffline() {
+  if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    const registration = await navigator.serviceWorker.ready;
+    // tell the service worker every file this page loaded, so it can save them all
+    const files = performance
+      .getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .filter((url) => url.startsWith(location.origin));
+    registration.active.postMessage({ cacheUrls: [location.href.split("#")[0], ...files] });
+  } catch {
+    // no offline support (e.g. private window) – the app still works online
+  }
+}
+setupOffline();

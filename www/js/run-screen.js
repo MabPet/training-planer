@@ -1,0 +1,377 @@
+// The running screen: shows the timer and handles the buttons.
+//
+// The drawing part (redraw) only READS the timer. All changes to the timer
+// happen in the button handlers.
+
+import { buildSteps } from "./steps.js";
+import { Timer } from "./timer.js";
+import { unlockAudio, beepNow, planBeeps, cancelBeeps } from "./sound.js";
+import { getSetting } from "./settings.js";
+import { speak, stopSpeaking } from "./speech.js";
+import { putCompletion, newId } from "./db.js";
+import { today } from "./dates.js";
+import { openOverlay, closeOverlay } from "./back-button.js";
+import { confirmDialog } from "./dialog.js";
+
+const HOLD_TO_END_MS = 1000; // how long the ▶▶| button must be held to end the session
+
+const $ = (id) => document.getElementById(id);
+
+let session = null;
+let timer = null;
+let frameRequest = null;
+let lastShownIndex = -1;
+let wakeLock = null;
+let onCloseCallback = null;
+
+// About the current run, to save it as "done" when it is finished:
+//   startedAt   when Start was pressed (Date.now())
+//   endedEarly  true when the end was reached by jumping (▶| or ▶▶|), not by playing
+//   handled     true once the finish was saved (or the question was shown)
+let run = null;
+
+function newRun() {
+  return { startedAt: Date.now(), endedEarly: false, handled: false };
+}
+
+// ---------- Opening and closing ----------
+
+// The back button: a finished session just closes; a running one pauses and asks first
+let overlay = null;
+function catchBackButton() {
+  overlay = openOverlay(async () => {
+    overlay = null;
+    if (!timer) return;
+    if (timer.isFinished(performance.now())) {
+      close();
+      return;
+    }
+    if (timer.running) pause();
+    const stop = await confirmDialog("Stop this session? It will not count as done.", "Stop", true);
+    if (stop) close();
+    else if (timer) catchBackButton(); // keep going (paused)
+  });
+}
+
+export function startSession(theSession, onClose) {
+  session = theSession;
+  onCloseCallback = onClose;
+  timer = new Timer(buildSteps(session.items));
+  lastShownIndex = -1;
+  run = newRun();
+  showFinishMessage(null);
+
+  if (document.activeElement) document.activeElement.blur(); // the Start button is now hidden
+  $("home-screen").hidden = true;
+  $("run-screen").hidden = false;
+  $("run-session-name").textContent = session.name;
+
+  unlockAudio(); // allowed here because the user just pressed "Start"
+  requestWakeLock();
+  play();
+
+  if (frameRequest === null) frameRequest = requestAnimationFrame(redrawLoop);
+  catchBackButton();
+}
+
+async function close() {
+  const open = overlay;
+  overlay = null;
+  await closeOverlay(open);
+  cancelBeeps();
+  stopSpeaking();
+  cancelAnimationFrame(frameRequest);
+  frameRequest = null;
+  releaseWakeLock();
+  timer = null;
+  $("run-screen").hidden = true;
+  $("home-screen").hidden = false;
+  if (onCloseCallback) onCloseCallback();
+}
+
+// ---------- Actions (these change the timer) ----------
+
+function replanBeeps() {
+  // countdown beeps in the last seconds (Settings page); 0 = no countdown beeps
+  const countdown = getSetting("countdown") ? getSetting("countdownSeconds") : 0;
+  planBeeps(timer.upcomingBeeps(performance.now(), countdown, getSetting("breathSound")));
+}
+
+function play() {
+  const now = performance.now();
+  const pos = timer.positionAt(now);
+  if (pos.finished) return;
+  timer.play(now);
+  // beep when a step starts from its very beginning
+  if (pos.elapsed === 0) beepNow("change");
+  replanBeeps();
+  // keyboard users: move the focus to the Pause button
+  redraw();
+  $("btn-pause").focus();
+}
+
+function pause() {
+  timer.pause(performance.now());
+  cancelBeeps();
+  stopSpeaking();
+  // keyboard users: move the focus from the (now hidden) Pause button to Play
+  redraw();
+  $("btn-play").focus();
+}
+
+function pressDone() {
+  if (timer.pressButton(performance.now())) {
+    const pos = timer.positionAt(performance.now());
+    beepNow(pos.finished ? "end" : "change");
+    replanBeeps();
+  }
+}
+
+// while paused: <<|  <|  |>  |>>
+function jump(action) {
+  timer[action]();
+  if (timer.isFinished(performance.now())) run.endedEarly = true;
+}
+
+function restart() {
+  timer = new Timer(timer.steps);
+  lastShownIndex = -1;
+  run = newRun();
+  showFinishMessage(null);
+  play();
+}
+
+// ---------- Saving a finished session ("done") ----------
+
+// Called regularly: when the session has just finished, save it as done.
+// If it was ended early (by jumping to the end), ask first.
+function checkFinished() {
+  if (!timer || run.handled || !timer.isFinished(performance.now())) return;
+  run.handled = true;
+  if (run.endedEarly) showFinishMessage("ask");
+  else saveCompletion();
+}
+
+async function saveCompletion() {
+  await putCompletion({
+    id: newId(),
+    sessionId: session.id,
+    sessionName: session.name,
+    day: today(),
+    finishedAt: Date.now(),
+    seconds: Math.round((Date.now() - run.startedAt) / 1000),
+    endedEarly: run.endedEarly,
+  });
+  showFinishMessage("saved");
+}
+
+// what = "ask" (Count as done?), "saved" (✓ Saved as done), "not-saved" or null (nothing)
+function showFinishMessage(what) {
+  $("finish-ask").hidden = what !== "ask";
+  $("finish-saved").hidden = what !== "saved" && what !== "not-saved";
+  $("finish-saved").textContent = what === "saved" ? "✓ Saved as done" : "Not counted as done";
+}
+
+// ---------- Drawing (only reads the timer) ----------
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m === 0) return String(s);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+// Which round of which loop, outer loop first, e.g.
+//   "Round 5 / 8"                 one loop without a name
+//   "Set 2 / 3 › Round 5 / 8"     loops with names
+//   "Round 2 / 3 › 5 / 8"         a name is not repeated when it is the same as the one before
+function loopText(loops) {
+  let previousName = null;
+  return loops
+    .map((loop) => {
+      const name = loop.name === previousName ? "" : loop.name + " ";
+      previousName = loop.name;
+      return `${name}${loop.round} / ${loop.rounds}`;
+    })
+    .join(" › ");
+}
+
+function redrawLoop() {
+  redraw();
+  checkFinished();
+  frameRequest = requestAnimationFrame(redrawLoop);
+}
+
+function redraw() {
+  if (!timer) return;
+  const now = performance.now();
+  const pos = timer.positionAt(now);
+  const steps = timer.steps;
+  const running = timer.running && !pos.finished;
+
+  // which buttons are visible
+  $("controls-running").hidden = !running;
+  $("controls-paused").hidden = running || pos.finished;
+  $("controls-finished").hidden = !pos.finished;
+
+  if (pos.finished) {
+    $("run-round").textContent = "";
+    $("run-name").textContent = "Finished!";
+    $("run-breath").textContent = "";
+    $("run-time").textContent = "✓";
+    $("run-next").textContent = "–";
+    $("run-step-count").textContent = `${steps.length} / ${steps.length}`;
+    $("run-progress-bar").style.width = "100%";
+    showStepChange(pos.index, "Session finished", "Finished");
+    return;
+  }
+
+  const step = steps[pos.index];
+  const next = steps[pos.index + 1];
+
+  $("run-step-count").textContent = `${pos.index + 1} / ${steps.length}`;
+  $("run-round").textContent = loopText(step.loops);
+  $("run-name").textContent = step.name;
+  $("run-next").textContent = next ? next.name : "Finish";
+
+  // big number: counts down for timed steps, counts up for button steps
+  if (step.duration === null) {
+    $("run-time").textContent = formatTime(Math.floor(pos.elapsed));
+  } else {
+    $("run-time").textContent = formatTime(Math.ceil(step.duration - pos.elapsed));
+  }
+
+  // breathing: show "Breathe in / out" and which breath it is
+  if (step.kind === "breath") {
+    const oneBreath = step.inhale + step.exhale;
+    const breathNumber = Math.min(Math.floor(pos.elapsed / oneBreath) + 1, step.cycles);
+    const phase = pos.elapsed % oneBreath < step.inhale ? "Breathe in" : "Breathe out";
+    $("run-breath").textContent = `${phase} · ${breathNumber} / ${step.cycles}`;
+  } else {
+    $("run-breath").textContent = "";
+  }
+
+  // the "Done" button is only shown for button steps
+  $("btn-done").hidden = step.kind !== "button";
+
+  // progress bar: finished steps + part of the current step
+  const part = step.duration ? Math.min(pos.elapsed / step.duration, 1) : 0;
+  $("run-progress-bar").style.width = `${((pos.index + part) / steps.length) * 100}%`;
+
+  showStepChange(pos.index, step.duration ? `${step.name}, ${step.duration} seconds` : step.name, step.name);
+}
+
+// When a new step is shown: flash the screen (for people who cannot hear the beep),
+// vibrate (phones), tell screen readers and (if switched on) read the name aloud.
+function showStepChange(index, announcement, spokenText) {
+  if (index === lastShownIndex) return;
+  const firstDraw = lastShownIndex === -1;
+  lastShownIndex = index;
+  $("run-announcer").textContent = announcement;
+  // also when skipping while paused, so you hear where you are
+  if (getSetting("speakNames")) speak(spokenText);
+  if (firstDraw || !timer.running) return;
+
+  const screen = $("run-screen");
+  screen.classList.remove("flash");
+  void screen.offsetWidth; // restart the CSS animation
+  screen.classList.add("flash");
+  setTimeout(() => screen.classList.remove("flash"), 600);
+  if (navigator.vibrate) navigator.vibrate(200);
+}
+
+// ---------- Keep the screen awake ----------
+
+async function requestWakeLock() {
+  try {
+    if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+  } catch {
+    // not allowed right now (e.g. battery saver) – the timer still works
+  }
+}
+
+function releaseWakeLock() {
+  if (wakeLock) wakeLock.release();
+  wakeLock = null;
+}
+
+// When the app comes back to the foreground: the timer is already correct
+// (it uses timestamps), but the wake lock and the planned beeps must be renewed.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !timer) return;
+  requestWakeLock();
+  unlockAudio();
+  replanBeeps();
+});
+
+// ---------- ▶▶| End of the session (press and hold, so it cannot happen by accident) ----------
+
+function setupHoldToEnd() {
+  const button = $("btn-to-end");
+  let holdTimeout = null;
+
+  const start = () => {
+    if (holdTimeout) return;
+    button.classList.add("holding");
+    holdTimeout = setTimeout(() => {
+      stop();
+      jump("toEnd"); // shows the "Finished!" screen
+      beepNow("end");
+      redraw();
+      checkFinished(); // asks "Count it as done?"
+      $(run.handled && !$("finish-ask").hidden ? "btn-count-yes" : "btn-close").focus();
+    }, HOLD_TO_END_MS);
+  };
+  const stop = () => {
+    clearTimeout(holdTimeout);
+    holdTimeout = null;
+    button.classList.remove("holding");
+  };
+
+  button.addEventListener("pointerdown", start);
+  button.addEventListener("pointerup", stop);
+  button.addEventListener("pointerleave", stop);
+  button.addEventListener("pointercancel", stop);
+  button.addEventListener("contextmenu", (e) => e.preventDefault()); // no menu on long press
+  // keyboard: hold Enter or Space
+  button.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(); }
+  });
+  button.addEventListener("keyup", (e) => {
+    if (e.key === "Enter" || e.key === " ") stop();
+  });
+}
+
+// ---------- Connect the buttons ----------
+
+$("btn-pause").addEventListener("click", pause);
+$("btn-play").addEventListener("click", play);
+$("btn-done").addEventListener("click", pressDone);
+$("btn-to-start").addEventListener("click", () => jump("toStart"));
+$("btn-back").addEventListener("click", () => jump("back"));
+$("btn-next").addEventListener("click", () => jump("next"));
+$("btn-restart").addEventListener("click", restart);
+// "Back to home": always to the Home page, wherever the session was started
+$("btn-close").addEventListener("click", async () => {
+  await close(); // first remove the back-button entry from the history
+  location.hash = "#/";
+});
+$("btn-count-yes").addEventListener("click", async () => {
+  await saveCompletion();
+  $("btn-close").focus();
+});
+$("btn-count-no").addEventListener("click", () => {
+  showFinishMessage("not-saved");
+  $("btn-close").focus();
+});
+setupHoldToEnd();
+
+// Space bar = pause / play (when no button has keyboard focus)
+document.addEventListener("keydown", (e) => {
+  if (!timer || e.key !== " ") return;
+  // a visible button with focus handles Space itself (it gets "clicked")
+  if (e.target.tagName === "BUTTON" && e.target.offsetParent !== null) return;
+  e.preventDefault();
+  if (timer.running) pause();
+  else play();
+});
