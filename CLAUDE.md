@@ -210,6 +210,12 @@ Everything here should be possible to implement after the implementation of **ve
 - Large touch targets
 - Readable from 2 metres away during a workout.
 - Simple and Clean
+- Sharp look: small corner radius (8px big buttons / cards / dialogs, 6px buttons and
+  fields, 4px small parts).
+- Card buttons: Edit is half the width, Duplicate and Delete a quarter each (less
+  important); on phones (≤ 540px) the small ones show only their icon.
+- Icons are line SVGs in currentColor (icons.js, menu / top bar icons), never emoji:
+  emoji look different on every device (big and coloured on Android).
 
 ## How to work with me
 I am a beginner (some Python, C#, HTML, CSS). Work in small steps.

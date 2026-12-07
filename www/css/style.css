@@ -85,7 +85,7 @@ button {
   font-size: 1.5rem;
   background: none;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 /* ---------- Main content ---------- */
@@ -106,7 +106,7 @@ main {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 8px;
   padding: 1rem;
 }
 
@@ -124,7 +124,7 @@ main {
   margin: 0.75rem 0 0;
   padding: 0.75rem;
   background: var(--bg);
-  border-radius: 8px;
+  border-radius: 4px;
   overflow-x: auto;
   font-size: 1rem;
 }
@@ -150,7 +150,7 @@ main {
   font-weight: 600;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .big-button.primary {
@@ -192,7 +192,7 @@ main {
   height: 10px;
   margin-top: 0.5rem;
   background: var(--border);
-  border-radius: 5px;
+  border-radius: 3px;
   overflow: hidden;
 }
 
@@ -266,7 +266,7 @@ main {
   font-weight: 700;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 /* ▶▶| "End of session": red, must be held; a bar fills up while it is held */
@@ -319,9 +319,10 @@ main {
 
 .list-header h2 { margin: 0; }
 
+/* Edit takes half of the width, Duplicate and Delete a quarter each (less important) */
 .card-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 2fr 1fr 1fr;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
@@ -331,10 +332,35 @@ main {
   padding: 0.25rem 0.5rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
+}
+
+/* icon + text inside a card button (Edit, Duplicate, Delete) */
+.card-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.button-icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .danger-text { color: var(--danger); }
+
+/* phones: the small buttons are too narrow for icon + text, so they show only the icon
+   (screen readers still read "Duplicate …" / "Delete …" from the aria-label) */
+@media (max-width: 540px) {
+  .card-button.small .button-text { display: none; }
+}
 
 .empty-hint {
   padding: 2rem 1rem;
@@ -350,7 +376,7 @@ textarea {
   color: var(--text);
   background: var(--bg);
   border: 2px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 0.5rem 0.75rem;
   min-height: 48px;
   width: 100%;
@@ -407,7 +433,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   grid-template-columns: 1fr 1fr;
   margin-bottom: 1rem;
   border: 2px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -442,7 +468,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 6px solid var(--kind-color);
-  border-radius: 12px;
+  border-radius: 6px;
   padding: 0.5rem 0.75rem 0.75rem;
 }
 
@@ -512,7 +538,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   padding: 0.25rem 0.75rem;
   background: none;
   border: 2px dashed var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .code-input {
@@ -530,7 +556,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   margin: 0;
   padding: 0.75rem;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: 4px;
   overflow-x: auto;
   font-size: 0.95rem;
 }
@@ -542,7 +568,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   padding: 0.75rem 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .editor-status.error {
@@ -559,7 +585,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .dialog::backdrop { background: rgb(0 0 0 / 0.5); }
@@ -690,7 +716,7 @@ a.icon-button {
   padding: 0 0.75rem;
   margin-right: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
   color: inherit;
   text-decoration: none;
   font-weight: 600;
@@ -724,7 +750,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   background: var(--accent);
   color: #fff;
   border: none;
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 :root[data-theme="dark"] .start-tile { color: #0b1420; }
@@ -740,7 +766,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   text-align: left;
   background: var(--surface);
   border: 1px dashed var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .empty-hint a { color: var(--accent); font-weight: 600; }
@@ -761,7 +787,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   padding: 1rem;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 16px;
+  border-radius: 8px;
   color: inherit;
   text-decoration: none;
   font-size: 1.2rem;
@@ -783,12 +809,14 @@ h2[tabindex="-1"]:focus { outline: none; }
   padding: 1.5rem;
   background: var(--surface);
   border: 1px dashed var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
   color: var(--text-muted);
 }
 
 /* ---------- Training plans ---------- */
-.card-actions.two { grid-template-columns: repeat(2, 1fr); }
+/* plan cards have no Duplicate: Edit and Delete keep the same sizes as on session cards */
+.card-actions.two { grid-template-columns: 2fr 1fr 1fr; }
+.card-actions.two .danger-text { grid-column: 3; }
 
 select,
 input[type="date"],
@@ -797,7 +825,7 @@ input[type="time"] {
   color: var(--text);
   background: var(--bg);
   border: 2px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 0.5rem 0.75rem;
   min-height: 48px;
   width: 100%;
@@ -810,7 +838,7 @@ input[type="time"] {
   margin: 0 0 1.5rem;
   padding: 0.5rem 1rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .field-group legend {
@@ -878,7 +906,7 @@ input[type="time"] {
   min-height: 48px;
   padding: 0 0.5rem;
   border: 2px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--bg);
   font-weight: 600;
 }
@@ -907,7 +935,7 @@ input[type="time"] {
   padding: 0.75rem 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
   color: var(--text-muted);
   font-weight: 600;
 }
@@ -966,7 +994,7 @@ main.page-wide { max-width: 64rem; }
   text-align: left;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -1049,7 +1077,7 @@ main.page-wide { max-width: 64rem; }
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 6px solid var(--entry-color, var(--border));
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .cal-entry.done    { --entry-color: var(--success); }
@@ -1064,7 +1092,7 @@ main.page-wide { max-width: 64rem; }
   padding: 0.5rem 1rem 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .settings-group h3 { margin: 0.5rem 0; }

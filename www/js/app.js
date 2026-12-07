@@ -13,6 +13,7 @@ import { renderPlanPage } from "./plan-page.js";
 import { renderCalendar } from "./calendar.js";
 import { setupSettingsPage, renderSettingsPage } from "./settings.js";
 import { unlockAudio, previewBreath } from "./sound.js";
+import { iconText } from "./icons.js";
 
 // ---------- Pages (Home, Sessions, Training plan, Calendar) ----------
 //
@@ -158,11 +159,11 @@ function moveButton(symbol, label, className, disabled, onClick) {
   return button;
 }
 
-function smallButton(text, label, className, onClick) {
+function smallButton(iconName, text, label, className, onClick) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "card-button " + className;
-  button.textContent = text;
+  iconText(button, iconName, text);
   button.setAttribute("aria-label", label);
   button.addEventListener("click", onClick);
   return button;
@@ -216,9 +217,9 @@ function renderCard(session, index, count) {
   const actions = document.createElement("div");
   actions.className = "card-actions";
   actions.append(
-    smallButton("✎ Edit", `Edit ${session.name}`, "edit-button", () => editSession(session)),
-    smallButton("⧉ Duplicate", `Duplicate ${session.name}`, "", () => duplicateSession(session)),
-    smallButton("🗑 Delete", `Delete ${session.name}`, "danger-text", () => deleteSession(session))
+    smallButton("edit", "Edit", `Edit ${session.name}`, "edit-button", () => editSession(session)),
+    smallButton("copy", "Duplicate", `Duplicate ${session.name}`, "small", () => duplicateSession(session)),
+    smallButton("delete", "Delete", `Delete ${session.name}`, "small danger-text", () => deleteSession(session))
   );
 
   li.append(head, meta, startButton, actions);

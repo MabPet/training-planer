@@ -5,6 +5,7 @@ import { newPlan, describePlan, findPlanProblem, dayLabel, unitLength, fixedDays
 import { WEEKDAYS, today } from "./dates.js";
 import { confirmDialog } from "./dialog.js";
 import { openOverlay, closeOverlay } from "./back-button.js";
+import { iconText } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -50,11 +51,13 @@ function renderPlanCard(plan) {
     await putPlan(plan);
   });
 
-  const edit = el("button", { type: "button", className: "card-button edit-button", textContent: "✎ Edit" });
+  const edit = el("button", { type: "button", className: "card-button edit-button" });
+  iconText(edit, "edit", "Edit");
   edit.setAttribute("aria-label", `Edit ${plan.name}`);
   edit.addEventListener("click", () => openPlanEditor(plan));
 
-  const remove = el("button", { type: "button", className: "card-button danger-text", textContent: "🗑 Delete" });
+  const remove = el("button", { type: "button", className: "card-button small danger-text" });
+  iconText(remove, "delete", "Delete");
   remove.setAttribute("aria-label", `Delete ${plan.name}`);
   remove.addEventListener("click", () => deletePlan(plan));
 

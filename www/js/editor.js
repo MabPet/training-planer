@@ -17,6 +17,7 @@ import {
 import { confirmDialog } from "./dialog.js";
 import { openOverlay, closeOverlay } from "./back-button.js";
 import { DEFAULT_LOOP_NAME } from "./steps.js";
+import { icon } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -297,8 +298,10 @@ function blockTitle(item) {
   return `"${item.names[0]}"`;
 }
 
+// symbol: a text like "↑" or an icon from icons.js
 function iconButton(symbol, label, action, disabled, onClick) {
-  const button = el("button", { type: "button", className: "icon-button", textContent: symbol, disabled });
+  const button = el("button", { type: "button", className: "icon-button", disabled });
+  button.append(symbol);
   button.dataset.action = action;
   button.setAttribute("aria-label", label);
   button.title = label;
@@ -350,7 +353,7 @@ function renderBlock(items, index, parent) {
       focusTarget = { item, action: "down" };
       changed(true);
     }),
-    iconButton("⧉", `Duplicate ${title}`, "copy", false, () => {
+    iconButton(icon("copy"), `Duplicate ${title}`, "copy", false, () => {
       const copy = structuredClone(item);
       items.splice(index + 1, 0, copy);
       focusTarget = { item: copy };
