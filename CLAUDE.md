@@ -22,6 +22,9 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
 
 
 ## Offline web app (PWA)
+- Hosted on GitHub Pages: https://mabpet.github.io/training-planer/ (repo MabPet/training-planer).
+  `.github/workflows/pages.yml` uploads `www/` as it is on every push to main
+  (official actions/* only, no build). Pages source must be "GitHub Actions".
 - `www/manifest.webmanifest` (name, icons, standalone) and `www/sw.js` (service worker).
 - Cache strategy "stale while revalidate": the cached file is served at once and updated in
   the background, so updates show at the next start. No version number to bump.

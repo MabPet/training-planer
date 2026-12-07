@@ -137,6 +137,16 @@ keeps a copy of all app files in the browser. Your data is stored in the browser
   shows up at the **next** start. While developing, press **Ctrl+F5**: that always loads the
   newest files.
 
+### Online version (GitHub Pages)
+
+The web app is published at <https://mabpet.github.io/training-planer/>.
+Every push to `main` publishes the `www/` folder there automatically
+(`.github/workflows/pages.yml`; progress in the repository's **Actions** tab).
+After the first visit it works offline like the local version.
+
+One-time setup per repository: on github.com, *Settings → Pages →
+Source: GitHub Actions*.
+
 ## Session code
 
 Sessions can be written as short text, one item per line:
@@ -188,6 +198,8 @@ Without names: "Round 2 / 3 › 5 / 8".
 | `www/css/`    | Styles, light and dark theme                         |
 | `www/icons/`  | App icons (192 and 512 pixels, and a "maskable" one for Android) |
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |
+
+`.github/workflows/pages.yml` publishes the web app on GitHub Pages.
 
 Later: `android/` (Capacitor) and `src-tauri/` (desktop app) only for packaging.
 
