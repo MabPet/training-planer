@@ -54,8 +54,11 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   Files whose name is not "<id>.json" of the id inside, or that do not parse, are skipped
   and listed in Settings, like *.sync-conflict-* files.
   Example sessions have updatedAt 0, so any edit / delete from another device wins.
-- Next steps: session order file and completions; Android (Capacitor) and Tauri need their
-  own folder access (keep the folder functions in sync.js small and replaceable).
+- Step 2 (built): completion/<id>.json (completions never change: only missing ones are
+  copied both ways) and session-order.json { ids, updatedAt } (meta "sessionOrder" +
+  "sessionOrderUpdatedAt", db.js getSessionOrder / putSessionOrder; newer wins).
+- Next: Android (Capacitor) and Tauri need their own folder access (keep the folder
+  functions in sync.js small and replaceable).
 
 ## Features (version 1)
 - Create, edit, delete and duplicate different types of sessions
@@ -152,7 +155,7 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   The order is saved as a list of ids in IndexedDB meta ("sessionOrder"), not in the
   sessions themselves (so reordering does not change every session's updatedAt).
   Sessions missing from that list come last, sorted by name. A duplicate goes right below
-  the original. (When the sync folder is built, the order needs its own small file.)
+  the original. The order is synced as session-order.json.
   The example sessions are copied into IndexedDB on the first start; after that they are
   normal sessions (editable, deletable).
   The syntax must stay extendable: later versions add more lists/strings per interval

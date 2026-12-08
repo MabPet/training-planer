@@ -9,7 +9,7 @@
 // Deleted sessions and plans are NOT removed: they keep { deleted: true } so that the
 // sync folder does not bring them back from another device.
 //
-// After a session or plan is saved, the event "local-data-changed" is sent, so the sync
+// After a session, plan, finished session or the session order is saved, the event "local-data-changed" is sent, so the sync
 // folder (sync.js) can write the change. Saves made by the sync itself pass
 // source = "sync" and send no event.
 
@@ -86,8 +86,9 @@ export function getAllCompletions() {
   return withStore("completions", "readonly", (store) => store.getAll());
 }
 
-export function putCompletion(completion) {
-  return withStore("completions", "readwrite", (store) => store.put(completion));
+export async function putCompletion(completion, source) {
+  await withStore("completions", "readwrite", (store) => store.put(completion));
+  changed(source);
 }
 
 export async function getMeta(key) {
@@ -97,6 +98,21 @@ export async function getMeta(key) {
 
 export function setMeta(key, value) {
   return withStore("meta", "readwrite", (store) => store.put({ key, value }));
+}
+
+// The order of the session list: { ids: [...], updatedAt }.
+// Kept apart from the sessions, so reordering does not change every session's updatedAt.
+export async function getSessionOrder() {
+  return {
+    ids: (await getMeta("sessionOrder")) || [],
+    updatedAt: (await getMeta("sessionOrderUpdatedAt")) || 0,
+  };
+}
+
+export async function putSessionOrder({ ids, updatedAt }, source) {
+  await setMeta("sessionOrder", ids);
+  await setMeta("sessionOrderUpdatedAt", updatedAt);
+  changed(source);
 }
 
 // A new unique id for a session

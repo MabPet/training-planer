@@ -6,6 +6,9 @@
 // In the folder:
 //   session/<id>.json   one file per session
 //   plan/<id>.json      one file per training plan
+//   completion/<id>.json   one file per finished session (the "done" history; these never
+//                       change, so new ones are simply copied both ways)
+//   session-order.json  the order of the session list
 // Deleted ones keep a small file with "deleted": true, otherwise another device would
 // bring them back.
 //
@@ -18,12 +21,19 @@
 // Which apps can use it: Chrome and Edge (File System Access API). Firefox and Safari
 // cannot pick a folder; the Android and desktop apps get their own way later.
 
-import { getAllSessions, putSession, getAllPlans, putPlan, getMeta, setMeta } from "./db.js";
+import {
+  getAllSessions, putSession, getAllPlans, putPlan, getAllCompletions, putCompletion,
+  getSessionOrder, putSessionOrder, getMeta, setMeta,
+} from "./db.js";
 
 const KINDS = [
   { folder: "session", getAll: getAllSessions, put: putSession },
   { folder: "plan", getAll: getAllPlans, put: putPlan },
+  // finished sessions have no updatedAt (they never change): only missing ones are copied
+  { folder: "completion", getAll: getAllCompletions, put: putCompletion },
 ];
+
+const ORDER_FILE = "session-order.json";
 
 let folder = null;     // the chosen folder (a directory handle), saved in IndexedDB meta
 let running = null;    // the sync that is running right now (a Promise)
@@ -94,10 +104,25 @@ async function readFolder(name, problems) {
 
 async function writeFile(name, data) {
   const dir = await folder.getDirectoryHandle(name, { create: true });
-  const file = await dir.getFileHandle(`${data.id}.json`, { create: true });
+  await writeJson(dir, `${data.id}.json`, data);
+}
+
+async function writeJson(dir, fileName, data) {
+  const file = await dir.getFileHandle(fileName, { create: true });
   const writable = await file.createWritable();
   await writable.write(JSON.stringify(data, null, 2));
   await writable.close();
+}
+
+// A file directly in the sync folder, or null if it is missing.
+// Returns "broken" if it cannot be read.
+async function readTopFile(fileName) {
+  try {
+    const handle = await folder.getFileHandle(fileName);
+    return JSON.parse(await (await handle.getFile()).text());
+  } catch (error) {
+    return error.name === "NotFoundError" ? null : "broken";
+  }
 }
 
 // ---------- Syncing ----------
@@ -124,6 +149,25 @@ async function syncKind(kind, problems) {
   return changedHere;
 }
 
+// The order of the session list: the newer order wins, like a session
+async function syncOrder(problems) {
+  for await (const [fileName] of folder.entries()) {
+    if (fileName.startsWith("session-order.sync-conflict-")) problems.conflicts.push(fileName);
+  }
+  const mine = await getSessionOrder();
+  const theirs = await readTopFile(ORDER_FILE);
+  if (theirs === "broken" || (theirs && !Array.isArray(theirs.ids))) {
+    problems.broken.push(ORDER_FILE);
+    return false;
+  }
+  if (theirs && time(theirs) > time(mine)) {
+    await putSessionOrder({ ids: theirs.ids, updatedAt: theirs.updatedAt }, "sync");
+    return true;
+  }
+  if (!theirs || time(mine) > time(theirs)) await writeJson(folder, ORDER_FILE, mine);
+  return false;
+}
+
 async function runSync(ask) {
   if (!folder) {
     setStatus({ state: "off" });
@@ -139,6 +183,7 @@ async function runSync(ask) {
     for (const kind of KINDS) {
       if (await syncKind(kind, problems)) changedHere = true;
     }
+    if (await syncOrder(problems)) changedHere = true;
     setStatus({ state: "ok", lastSync: Date.now(), ...problems });
     // show the new data on the page that is open
     if (changedHere) window.dispatchEvent(new Event("sync-changed-data"));

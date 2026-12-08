@@ -4,7 +4,7 @@ import { presets } from "./presets.js";
 import { describeItems } from "./session-code.js";
 import { startSession } from "./run-screen.js";
 import { openEditor } from "./editor.js";
-import { getAllSessions, putSession, getMeta, setMeta, newId } from "./db.js";
+import { getAllSessions, putSession, getMeta, setMeta, newId, getSessionOrder, putSessionOrder } from "./db.js";
 import { confirmDialog } from "./dialog.js";
 import { startListDrag } from "./list-drag.js";
 import { renderHome } from "./home.js";
@@ -108,7 +108,7 @@ let shownIds = []; // ids of the sessions in the order they are shown right now
 
 async function getSessionsInOrder() {
   const sessions = (await getAllSessions()).filter((s) => !s.deleted);
-  const order = (await getMeta("sessionOrder")) || [];
+  const order = (await getSessionOrder()).ids;
   const position = (id) => (order.includes(id) ? order.indexOf(id) : Infinity);
   return sessions.sort(
     (a, b) => position(a.id) - position(b.id) || a.name.localeCompare(b.name)
@@ -116,7 +116,7 @@ async function getSessionsInOrder() {
 }
 
 function saveOrder(ids) {
-  return setMeta("sessionOrder", ids);
+  return putSessionOrder({ ids, updatedAt: Date.now() });
 }
 
 // Draws the list again from the database.

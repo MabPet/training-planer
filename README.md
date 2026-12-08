@@ -154,8 +154,10 @@ Settings → **Sync folder** → *Choose folder*. The app then keeps your sessio
 plans in that folder as small files:
 
 ```
-session/<id>.json     one file per session
-plan/<id>.json        one file per training plan
+session/<id>.json      one file per session
+plan/<id>.json         one file per training plan
+completion/<id>.json   one file per finished session (what Home and the Calendar show as done)
+session-order.json     the order of your session list
 ```
 
 Sync the folder to your other devices with a program like **Syncthing** or **Nextcloud**
@@ -172,8 +174,7 @@ and choose the same folder there. The app itself sends nothing anywhere.
 - Works in **Chrome and Edge** (Firefox and Safari cannot open folders). After restarting the
   browser it may ask again: press *Allow and sync* in Settings. The Android and desktop apps
   will get it too.
-- Not synced yet: the order of the session list and which sessions you finished
-  (coming in the next step). Settings stay per device.
+- Settings (sounds, voice, theme) stay per device and are not synced.
 
 ## Session code
 
