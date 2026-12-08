@@ -240,9 +240,14 @@ function editSession(session) {
 }
 
 function newSession() {
-  openEditor(null, (saved) => {
-    if (saved) refreshList(saved.id);
-    else document.getElementById("btn-new-session").focus();
+  openEditor(null, async (saved) => {
+    if (!saved) {
+      document.getElementById("btn-new-session").focus();
+      return;
+    }
+    // a new session goes to the top of the list
+    await saveOrder([saved.id, ...shownIds.filter((id) => id !== saved.id)]);
+    refreshList(saved.id);
   });
 }
 

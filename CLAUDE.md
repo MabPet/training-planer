@@ -183,8 +183,8 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   The order can be changed by dragging a card's ⠿ handle or with its ↑ ↓ buttons.
   The order is saved as a list of ids in IndexedDB meta ("sessionOrder"), not in the
   sessions themselves (so reordering does not change every session's updatedAt).
-  Sessions missing from that list come last, sorted by name. A duplicate goes right below
-  the original. The order is synced as session-order.json.
+  Sessions missing from that list come last, sorted by name. A new session goes to the top
+  of the list, a duplicate right below the original. The order is synced as session-order.json.
   The example sessions are copied into IndexedDB on the first start; after that they are
   normal sessions (editable, deletable).
   The syntax must stay extendable: later versions add more lists/strings per interval

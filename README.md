@@ -59,7 +59,7 @@ button works. **← Home** in the top bar (or the app name) goes back to the hom
 
 ## Sessions
 
-- **+ New session** creates a session, **✎ Edit** changes one.
+- **+ New session** creates a session (it appears at the top of the list), **✎ Edit** changes one.
 - Every session needs its own name ("HIIT" and "hiit" count as the same name), so they
   can be told apart, e.g. in a training plan.
 - **⧉ Duplicate** makes a copy named "… (copy)", "… (copy 2)", … (placed right below the original), **🗑 Delete** removes a
