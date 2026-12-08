@@ -56,7 +56,7 @@ function catchBackButton() {
 export function startSession(theSession, onClose) {
   session = theSession;
   onCloseCallback = onClose;
-  timer = new Timer(buildSteps(session.items));
+  timer = new Timer(buildSteps(session.items, session.id));
   lastShownIndex = -1;
   run = newRun();
   showFinishMessage(null);
@@ -174,21 +174,37 @@ function showFinishMessage(what) {
 
 // ---------- Drawing (only reads the timer) ----------
 
+// 45 -> "45", 90 -> "1:30", 3600 -> "1:00:00"
 function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  if (m === 0) return String(s);
-  return `${m}:${String(s).padStart(2, "0")}`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, "0");
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${s}`;
+  if (m > 0) return `${m}:${s}`;
+  return String(seconds % 60);
+}
+
+// The big time: the longer the text, the smaller the font, so "10:00" and "1:00:00"
+// fit on a phone too (see .run-time in style.css)
+function showTime(text) {
+  const time = $("run-time");
+  time.textContent = text;
+  time.style.setProperty("--chars", Math.max(4, text.length));
 }
 
 // Which round of which loop, outer loop first, e.g.
 //   "Round 5 / 8"                 one loop without a name
 //   "Set 2 / 3 › Round 5 / 8"     loops with names
 //   "Round 2 / 3 › 5 / 8"         a name is not repeated when it is the same as the one before
+//   "Warm-up › Round 2 / 8"       inside the session "Warm-up" (a session has no rounds)
 function loopText(loops) {
   let previousName = null;
   return loops
     .map((loop) => {
+      if (loop.session) {
+        previousName = null;
+        return loop.name;
+      }
       const name = loop.name === previousName ? "" : loop.name + " ";
       previousName = loop.name;
       return `${name}${loop.round} / ${loop.rounds}`;
@@ -218,7 +234,7 @@ function redraw() {
     $("run-round").textContent = "";
     $("run-name").textContent = "Finished!";
     $("run-breath").textContent = "";
-    $("run-time").textContent = "✓";
+    showTime("✓");
     $("run-next").textContent = "–";
     $("run-step-count").textContent = `${steps.length} / ${steps.length}`;
     $("run-progress-bar").style.width = "100%";
@@ -236,9 +252,9 @@ function redraw() {
 
   // big number: counts down for timed steps, counts up for button steps
   if (step.duration === null) {
-    $("run-time").textContent = formatTime(Math.floor(pos.elapsed));
+    showTime(formatTime(Math.floor(pos.elapsed)));
   } else {
-    $("run-time").textContent = formatTime(Math.ceil(step.duration - pos.elapsed));
+    showTime(formatTime(Math.ceil(step.duration - pos.elapsed)));
   }
 
   // breathing: show "Breathe in / out" and which breath it is

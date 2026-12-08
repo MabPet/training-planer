@@ -15,13 +15,24 @@
 //     inhale, exhale, cycles, // only for breath steps
 //     loops: [ { name: "Set", round: 2, rounds: 3 }, { name: "Round", round: 5, rounds: 8 } ] }
 //                             // the loops this step is in, outermost first ([] outside a loop)
+//
+// A session can contain other sessions ({ kind: "session", sessionId }, e.g. a warm-up).
+// Their steps are put in at that place. In "loops" such a session is a level without
+// rounds: { name: "Warm-up", session: true }, so the running screen shows
+// "Warm-up › Round 2 / 8". Name lists and "!last" inside it only follow its own loops.
+// A missing (deleted) session is left out, and so is a session that contains itself
+// (it would never end).
+
+import { knownSession } from "./db.js";
 
 // Name of a loop without its own name (shown as "Round 2 / 8")
 export const DEFAULT_LOOP_NAME = "Round";
 
 // The loop that directly contains an item (the innermost one), or null.
+// (Directly inside a session in the session, there is no loop.)
 function innermost(loops) {
-  return loops.length > 0 ? loops[loops.length - 1] : null;
+  const last = loops.length > 0 ? loops[loops.length - 1] : null;
+  return last && !last.session ? last : null;
 }
 
 // Inside a loop, round 1 uses the 1st name, round 2 the 2nd name, ...
@@ -38,14 +49,23 @@ function isSkipped(item, loops) {
   return Boolean(item.skipLast) && loop !== null && loop.round === loop.rounds;
 }
 
-function addItems(items, loops, steps) {
+// inside: ids of the sessions we are in right now (to stop a session containing itself)
+function addItems(items, loops, steps, inside) {
   for (const item of items) {
     if (isSkipped(item, loops)) continue;
+
+    if (item.kind === "session") {
+      const session = knownSession(item.sessionId);
+      if (!session || inside.has(session.id)) continue;
+      const level = { name: session.name, session: true };
+      addItems(session.items, [...loops, level], steps, new Set([...inside, session.id]));
+      continue;
+    }
 
     if (item.kind === "loop") {
       for (let r = 1; r <= item.times; r++) {
         const loop = { name: item.name || DEFAULT_LOOP_NAME, round: r, rounds: item.times };
-        addItems(item.items, [...loops, loop], steps);
+        addItems(item.items, [...loops, loop], steps, inside);
       }
       continue;
     }
@@ -66,8 +86,9 @@ function addItems(items, loops, steps) {
   }
 }
 
-export function buildSteps(items) {
+// sessionId: the id of the session the items belong to (so it cannot contain itself)
+export function buildSteps(items, sessionId = null) {
   const steps = [];
-  addItems(items, [], steps);
+  addItems(items, [], steps, new Set(sessionId ? [sessionId] : []));
   return steps;
 }

@@ -21,7 +21,7 @@ function startButton(session, plan, detail) {
 
   const details = document.createElement("span");
   details.className = "start-tile-details";
-  details.textContent = [detail, describeItems(session.items), plan.name].filter(Boolean).join(" · ");
+  details.textContent = [detail, describeItems(session.items, session.id), plan.name].filter(Boolean).join(" · ");
 
   button.append(name, details);
   button.setAttribute("aria-label", `Start ${session.name}${detail ? ", " + detail : ""}`);

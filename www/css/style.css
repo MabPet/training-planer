@@ -227,7 +227,11 @@ main {
 
 /* Very large countdown, readable from 2 metres away */
 .run-time {
-  font-size: clamp(5rem, min(38vw, 30vh), 18rem); /* fits wide and short screens */
+  /* fits wide and short screens; --chars = length of the text (at least 4, set in
+     run-screen.js): "9:59" is as big as before, "10:00" and "1:00:00" get smaller */
+  --chars: 4;
+  font-size: clamp(2.5rem, min(calc(152vw / var(--chars)), 30vh), 18rem);
+  white-space: nowrap;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums; /* digits do not jump around */

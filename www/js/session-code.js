@@ -3,7 +3,7 @@
 //   codeToItems(text)   text -> session (with helpful error messages)
 //
 // Example:
-//   10 Get ready                 # timed interval: seconds (or m:ss) + name
+//   10 Get ready                 # timed interval: seconds (or m:ss, h:mm:ss) + name
 //   8x {                         # loop (without a name: shown as "Round 2 / 8")
 //   3x Set {                     # loop with a name: shown as "Set 2 / 3"
 //     20 [Push-ups, Squats]      # list of names: next name every round
@@ -17,8 +17,12 @@
 // - "#" starts a comment (at the start of a line or after a space)
 // - names with special characters ( , [ ] # ! ) can be put in "double quotes"
 // - options start with "!" and go at the end of a line (or after "}" for a loop)
+// - another session inside this one: "session Warm-up" (JSON { kind: "session", sessionId };
+//   it stays linked: changing "Warm-up" changes it everywhere)
 
 import { buildSteps } from "./steps.js";
+import { knownSession, knownSessions } from "./db.js";
+import { sameName } from "./names.js";
 
 // ===================== Default names =====================
 
@@ -57,13 +61,15 @@ export function itemsToCode(items, indent = "") {
   for (const item of items) {
     const names = item.names ? namesToCode(item.names) : "";
     if (item.kind === "time") {
-      lines.push(`${indent}${item.seconds} ${names}${optionsToCode(item)}`);
+      lines.push(`${indent}${timeToText(item.seconds)} ${names}${optionsToCode(item)}`);
     } else if (item.kind === "button") {
       lines.push(`${indent}b ${names}${optionsToCode(item)}`);
     } else if (item.kind === "breath") {
       lines.push(
         `${indent}breath ${item.inhale} ${item.exhale} ${item.cycles} ${names}${optionsToCode(item)}`
       );
+    } else if (item.kind === "session") {
+      lines.push(`${indent}session ${quoteIfNeeded(sessionName(item), false)}${optionsToCode(item)}`);
     } else if (item.kind === "loop") {
       const loopName = item.name ? " " + quoteIfNeeded(item.name, false, true) : "";
       lines.push(`${indent}${item.times}x${loopName} {`);
@@ -161,13 +167,32 @@ function parseNames(text, kind, line) {
   return [text];
 }
 
-// "90" -> 90, "1:30" -> 90, "2.5" -> 2.5, anything else -> null
-function parseSeconds(text) {
-  let m = text.match(/^(\d+):([0-5]\d)$/);
+// "90" -> 90, "1:30" -> 90, "1:00:00" -> 3600, "2.5" -> 2.5, anything else -> null
+export function parseSeconds(text) {
+  let m = text.match(/^(\d+):([0-5]\d):([0-5]\d)$/);
+  if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  m = text.match(/^(\d+):([0-5]\d)$/);
   if (m) return Number(m[1]) * 60 + Number(m[2]);
   m = text.match(/^\d+(\.\d+)?$/);
   if (m) return Number(text);
   return null;
+}
+
+// How a time is written in the code and the block editor:
+// below a minute in seconds ("45", "2.5"), then m:ss ("1:30", "20:00"), then h:mm:ss ("1:00:00")
+export function timeToText(seconds) {
+  if (seconds < 60 || !Number.isInteger(seconds)) return String(seconds);
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+// The current name of a session inside a session (it may have been renamed since);
+// for one that is gone completely, the name it had when it was added
+export function sessionName(item) {
+  const session = knownSession(item.sessionId, true); // a deleted one still has its name
+  return session ? session.name : item.name || "?";
 }
 
 const EXAMPLES = '"20 Work", "b 10 push-ups", "breath 1.5 1.5 30 Breathe", "8x {" or "}"';
@@ -179,6 +204,15 @@ function parseInterval(text, line) {
   // button interval: b Name
   if ((m = rest.match(/^b(?:\s+(.*))?$/))) {
     return { kind: "button", names: parseNames(m[1] || "", "button", line), ...options };
+  }
+
+  // another session: session Name
+  if ((m = rest.match(/^session(?:\s+(.*))?$/))) {
+    const name = m[1] ? parseNames(m[1], "session", line)[0] : "";
+    if (!name) throw new CodeError(line, 'Write the name of the session, e.g. "session Warm-up".');
+    const session = knownSessions().find((s) => sameName(s.name, name));
+    if (!session) throw new CodeError(line, `There is no session called "${name}".`);
+    return { kind: "session", sessionId: session.id, name: session.name, ...options };
   }
 
   // breathing: breath IN OUT CYCLES Name
@@ -204,7 +238,7 @@ function parseInterval(text, line) {
     };
   }
 
-  // timed interval: SECONDS Name   (seconds can also be m:ss)
+  // timed interval: SECONDS Name   (seconds can also be m:ss or h:mm:ss)
   m = rest.match(/^(\S+)(?:\s+(.*))?$/);
   const seconds = m ? parseSeconds(m[1]) : null;
   if (seconds !== null) {
@@ -267,18 +301,32 @@ export function codeToItems(code) {
 
 // Checks a session's items (used for the block editor and before saving).
 // Returns an error message, or null when everything is fine.
-export function findProblem(items, where = "") {
+// sessionId: the session the items belong to (it may not contain itself).
+export function findProblem(items, where = "", sessionId = null) {
   if (items.length === 0) {
     return where ? `${where} is empty.` : "The session is empty. Add at least one interval.";
   }
   for (const item of items) {
+    if (item.kind === "session") {
+      const session = knownSession(item.sessionId);
+      if (!session) {
+        return `The session "${sessionName(item)}" inside this one is missing (deleted). Remove it or choose another one.`;
+      }
+      if (sessionId && (session.id === sessionId || containsSession(session.items, sessionId))) {
+        return `"${session.name}" contains this session itself, so it would never end. Choose another one.`;
+      }
+      continue;
+    }
     if (item.kind === "loop") {
       if (!Number.isInteger(item.times) || item.times < 1) {
         return "A loop must repeat a whole number of times (1 or more).";
       }
-      const inner = findProblem(item.items, "A loop");
+      const inner = findProblem(item.items, "A loop", sessionId);
       if (inner) return inner;
       continue;
+    }
+    if (item.kind === "time" && Number.isNaN(item.seconds)) {
+      return `"${item.names[0]}": write the time as seconds (90), m:ss (1:30) or h:mm:ss (1:00:00).`;
     }
     if (item.kind === "time" && !(item.seconds > 0)) {
       return `"${item.names[0]}": the time must be more than 0 seconds.`;
@@ -300,13 +348,29 @@ export function findProblem(items, where = "") {
 
 // ===================== Summary =====================
 
+// Does a list of items contain the session with this id (also deeper inside)?
+export function containsSession(items, id, seen = new Set()) {
+  for (const item of items) {
+    if (item.kind === "loop" && containsSession(item.items, id, seen)) return true;
+    if (item.kind === "session") {
+      if (item.sessionId === id) return true;
+      const inner = knownSession(item.sessionId);
+      if (inner && !seen.has(inner.id)) {
+        seen.add(inner.id);
+        if (containsSession(inner.items, id, seen)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Total length in seconds (button intervals are not counted, their length is unknown)
 // and the number of button intervals.
 // Uses the same step list as the timer, so options like "!last" are counted correctly.
-export function summarize(items) {
+export function summarize(items, sessionId = null) {
   let seconds = 0;
   let buttons = 0;
-  for (const step of buildSteps(items)) {
+  for (const step of buildSteps(items, sessionId)) {
     if (step.duration === null) buttons += 1;
     else seconds += step.duration;
   }
@@ -314,6 +378,12 @@ export function summarize(items) {
 }
 
 export function formatDuration(totalSeconds) {
+  if (totalSeconds >= 3600) {
+    // e.g. "1 h", "1 h 5 min" (seconds are left out)
+    const hours = Math.floor(totalSeconds / 3600);
+    const rest = Math.floor((totalSeconds % 3600) / 60);
+    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+  }
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = Math.round(totalSeconds % 60);
   if (minutes === 0) return `${seconds} s`;
@@ -322,8 +392,8 @@ export function formatDuration(totalSeconds) {
 }
 
 // e.g. "15 min 40 s" or "8 min + 5 button steps"
-export function describeItems(items) {
-  const { seconds, buttons } = summarize(items);
+export function describeItems(items, sessionId = null) {
+  const { seconds, buttons } = summarize(items, sessionId);
   let text = formatDuration(seconds);
   if (buttons > 0) text += ` + ${buttons} button step${buttons > 1 ? "s" : ""}`;
   return text;

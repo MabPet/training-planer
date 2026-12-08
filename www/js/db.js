@@ -58,13 +58,33 @@ async function withStore(storeName, mode, action) {
 }
 
 // All sessions, including deleted ones (needed for sync).
-export function getAllSessions() {
-  return withStore("sessions", "readonly", (store) => store.getAll());
+export async function getAllSessions() {
+  const sessions = await withStore("sessions", "readonly", (store) => store.getAll());
+  known.clear();
+  for (const session of sessions) known.set(session.id, session);
+  return sessions;
 }
 
 export async function putSession(session, source) {
   await withStore("sessions", "readwrite", (store) => store.put(session));
+  known.set(session.id, session);
   changed(source);
+}
+
+// The sessions are also kept in memory (filled by getAllSessions, updated by putSession),
+// so a session inside another session can be found at once, e.g. when building the steps
+// or writing the code (see steps.js and session-code.js).
+const known = new Map();
+
+// A session by id, or null if it is missing or deleted (evenDeleted: also a deleted one)
+export function knownSession(id, evenDeleted = false) {
+  const session = known.get(id);
+  return session && (evenDeleted || !session.deleted) ? session : null;
+}
+
+// All sessions that are not deleted
+export function knownSessions() {
+  return [...known.values()].filter((s) => !s.deleted);
 }
 
 // All training plans, including deleted ones (needed for sync).

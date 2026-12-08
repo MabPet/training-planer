@@ -5,7 +5,7 @@
 // - Code:   the text is read with codeToItems() after every key press. When the code
 //           has a mistake, the error is shown and you cannot switch to Blocks or save.
 
-import { putSession, newId } from "./db.js";
+import { putSession, newId, knownSession, knownSessions } from "./db.js";
 import { otherSessionNames, isNameTaken } from "./names.js";
 import {
   itemsToCode,
@@ -13,6 +13,9 @@ import {
   CodeError,
   findProblem,
   describeItems,
+  parseSeconds,
+  timeToText,
+  sessionName,
 } from "./session-code.js";
 import { confirmDialog } from "./dialog.js";
 import { openOverlay, closeOverlay } from "./back-button.js";
@@ -42,6 +45,11 @@ const NEW_ITEMS = {
       { kind: "time", seconds: 15, names: ["Rest"], skipLast: true },
     ],
   }),
+  // another session (e.g. a warm-up); it stays linked, see session-code.js
+  session: () => {
+    const first = otherSessions()[0];
+    return { kind: "session", sessionId: first.id, name: first.name };
+  },
 };
 
 const KIND_LABELS = {
@@ -49,7 +57,15 @@ const KIND_LABELS = {
   button: "Button",
   breath: "Breathing",
   loop: "Loop",
+  session: "Session",
 };
+
+// The sessions that can be put into the one being edited, sorted by name
+function otherSessions() {
+  return knownSessions()
+    .filter((s) => s.id !== draft.id)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 
 // ===================== Open / close =====================
 
@@ -139,7 +155,7 @@ function nameProblem() {
 function currentProblem() {
   if (nameProblem()) return nameProblem();
   if (mode === "code" && codeError) return codeError;
-  return findProblem(draft.items);
+  return findProblem(draft.items, "", draft.id);
 }
 
 function showStatus(text, isError) {
@@ -151,7 +167,7 @@ function showStatus(text, isError) {
 function updateStatus() {
   const problem = currentProblem();
   if (problem) showStatus(problem, true);
-  else showStatus("Length: " + describeItems(draft.items), false);
+  else showStatus("Length: " + describeItems(draft.items, draft.id), false);
 }
 
 // ===================== Switching Blocks / Code =====================
@@ -275,11 +291,13 @@ function moveItem(item, fromItems, fromIndex, toItems, toIndex) {
 function renderAddRow(items, inLoop) {
   const row = el("li", { className: "add-row" });
   row.append(el("span", { className: "add-label", textContent: inLoop ? "Add to loop:" : "Add:" }));
-  for (const kind of ["time", "button", "breath", "loop"]) {
+  for (const kind of ["time", "button", "breath", "loop", "session"]) {
     const button = el("button", {
       type: "button",
       className: "add-button",
       textContent: "+ " + KIND_LABELS[kind],
+      // a session can only be added when there is another one
+      disabled: kind === "session" && otherSessions().length === 0,
     });
     button.setAttribute("aria-label", `Add ${KIND_LABELS[kind].toLowerCase()}${inLoop ? " to this loop" : ""}`);
     button.addEventListener("click", () => {
@@ -295,6 +313,7 @@ function renderAddRow(items, inLoop) {
 
 function blockTitle(item) {
   if (item.kind === "loop") return `loop ${item.name ? `"${item.name}" ` : ""}${item.times}x`;
+  if (item.kind === "session") return `session "${sessionName(item)}"`;
   return `"${item.names[0]}"`;
 }
 
@@ -377,7 +396,7 @@ function renderBlock(items, index, parent) {
   // --- fields ---
   const fields = el("div", { className: "block-fields" });
   if (item.kind === "time") {
-    fields.append(numberField("Seconds", item.seconds, false, (v) => (item.seconds = v)));
+    fields.append(timeField(item));
   } else if (item.kind === "breath") {
     fields.append(
       numberField("In (s)", item.inhale, false, (v) => (item.inhale = v)),
@@ -389,8 +408,10 @@ function renderBlock(items, index, parent) {
       numberField("Repeat (times)", item.times, true, (v) => (item.times = v)),
       loopNameField(item)
     );
+  } else if (item.kind === "session") {
+    fields.append(sessionField(item));
   }
-  if (item.kind !== "loop") fields.append(namesField(item, inLoop));
+  if (item.kind !== "loop" && item.kind !== "session") fields.append(namesField(item, inLoop));
   if (inLoop) fields.append(skipLastField(item));
   li.append(fields);
 
@@ -561,6 +582,57 @@ function numberField(label, value, wholeNumber, setValue) {
     updateStatus();
   });
   return el("label", { className: "field small" }, [el("span", { textContent: label }), input]);
+}
+
+// Which session is put in here; below it its length
+function sessionField(item) {
+  const select = el("select");
+  for (const session of otherSessions()) {
+    select.append(el("option", { value: session.id, textContent: session.name }));
+  }
+  if (!knownSession(item.sessionId)) {
+    // the chosen session was deleted (maybe on another device)
+    select.prepend(el("option", { value: item.sessionId, textContent: `Missing: ${sessionName(item)}` }));
+  }
+  select.value = item.sessionId;
+  const info = el("span", { className: "hint session-length" });
+  const showLength = () => {
+    const session = knownSession(item.sessionId);
+    info.textContent = session ? describeItems(session.items, session.id) : "";
+  };
+  showLength();
+  select.addEventListener("change", () => {
+    const session = knownSession(select.value);
+    item.sessionId = select.value;
+    if (session) item.name = session.name;
+    showLength();
+    updateStatus();
+  });
+  return el("label", { className: "field" }, [
+    el("span", { textContent: "Session (stays linked: changes to it show up here)" }),
+    select,
+    info,
+  ]);
+}
+
+// The time of a timed interval: seconds ("90"), m:ss ("1:30") or h:mm:ss ("1:00:00")
+function timeField(item) {
+  const input = el("input", {
+    type: "text",
+    value: Number.isFinite(item.seconds) ? timeToText(item.seconds) : "",
+    autocomplete: "off", // a normal keyboard: number keyboards have no ":"
+    spellcheck: false,
+  });
+  input.addEventListener("input", () => {
+    const v = parseSeconds(input.value.trim());
+    item.seconds = v === null ? NaN : v;
+    input.setAttribute("aria-invalid", String(!(item.seconds > 0)));
+    updateStatus();
+  });
+  return el("label", { className: "field small" }, [
+    el("span", { textContent: "Time (s or m:ss)" }),
+    input,
+  ]);
 }
 
 // A loop's name is shown while running, e.g. "Warm-up 2 / 10". Empty = "Round".

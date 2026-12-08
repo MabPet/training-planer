@@ -94,7 +94,7 @@ function event({ uid, stamp, start, end, summary, description }) {
 // How long a planned session takes in the calendar: its length, at least 15 minutes
 // (button intervals have no known length)
 function plannedMinutes(session) {
-  const { seconds } = summarize(session.items);
+  const { seconds } = summarize(session.items, session.id);
   return Math.max(15, Math.ceil(seconds / 60));
 }
 
@@ -145,7 +145,7 @@ export async function calendarFileText() {
           uid: `${plan.id}-${entry.id}-${day}`,
           stamp, start, end,
           summary: TITLE[state](session.name),
-          description: `Training plan: ${plan.name}\n${describeItems(session.items)}`,
+          description: `Training plan: ${plan.name}\n${describeItems(session.items, session.id)}`,
         }));
       } else {
         const c = item.completion;

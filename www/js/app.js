@@ -1,10 +1,10 @@
 // Main file of the app: starts everything when the page loads.
 
 import { presets } from "./presets.js";
-import { describeItems } from "./session-code.js";
+import { describeItems, containsSession } from "./session-code.js";
 import { startSession } from "./run-screen.js";
 import { openEditor } from "./editor.js";
-import { getAllSessions, putSession, getMeta, setMeta, newId, getSessionOrder, putSessionOrder } from "./db.js";
+import { getAllSessions, putSession, getMeta, setMeta, newId, getSessionOrder, putSessionOrder, knownSessions } from "./db.js";
 import { confirmDialog } from "./dialog.js";
 import { startListDrag } from "./list-drag.js";
 import { renderHome } from "./home.js";
@@ -211,7 +211,7 @@ function renderCard(session, index, count) {
 
   const meta = document.createElement("p");
   meta.className = "meta";
-  meta.textContent = describeItems(session.items);
+  meta.textContent = describeItems(session.items, session.id);
 
   const startButton = document.createElement("button");
   startButton.type = "button";
@@ -260,7 +260,14 @@ async function duplicateSession(session) {
 }
 
 async function deleteSession(session) {
-  const ok = await confirmDialog(`Delete "${session.name}"? This cannot be undone.`, "Delete", true);
+  // sessions that contain this one (e.g. a warm-up) would then miss it
+  const users = knownSessions()
+    .filter((other) => other.id !== session.id && containsSession(other.items, session.id))
+    .map((other) => `"${other.name}"`);
+  const usedText = users.length > 0
+    ? ` It is used in ${users.join(", ")}; there it will be missing and is left out.`
+    : "";
+  const ok = await confirmDialog(`Delete "${session.name}"?${usedText} This cannot be undone.`, "Delete", true);
   if (!ok) return;
   // keep a small "deleted" entry, so the sync (later) does not bring the session back
   await putSession({ id: session.id, name: session.name, items: [], deleted: true, updatedAt: Date.now() });

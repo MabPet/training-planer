@@ -63,7 +63,11 @@ button works. **← Home** in the top bar (or the app name) goes back to the hom
 - Every session needs its own name ("HIIT" and "hiit" count as the same name), so they
   can be told apart, e.g. in a training plan.
 - **⧉ Duplicate** makes a copy named "… (copy)", "… (copy 2)", … (placed right below the original), **🗑 Delete** removes a
-  session (after asking).
+  session (after asking; it also tells you if another session uses it).
+- **Sessions inside sessions**: add a **Session** block (or write `session Warm-up`), e.g. to
+  put the same warm-up into several sessions. It stays linked: change "Warm-up" once and
+  every session that uses it changes too. The timer shows it like a loop:
+  "Round 1 / 3 › Warm-up".
 - **Change the order**: drag a card by its **⠿** handle, or use its **↑ ↓** buttons.
   The order is saved.
 - Sessions are saved in the browser (IndexedDB), on your device only.
@@ -75,7 +79,8 @@ button works. **← Home** in the top bar (or the app name) goes back to the hom
 There are two ways to edit a session. Switch between them with the **Blocks** / **Code** tabs;
 both change the same session.
 
-- **Blocks**: add timed, button, breathing and loop blocks with the **+** buttons.
+- **Blocks**: add timed, button, breathing, loop and session blocks with the **+** buttons.
+  A timed block's **Time** can be seconds (`90`), minutes (`1:30`) or hours (`1:00:00`).
   Each block has ↑ ↓ (move), ⧉ (duplicate) and ✕ (delete). A loop contains its own blocks.
   - **Drag and drop**: grab a block at its **⠿** handle and drop it where the blue line shows,
     also into or out of loops. Drop it on the lower half of a loop's header to put it at the
@@ -218,13 +223,14 @@ Anyone who has the share link can see your training times, so do not post it any
 Sessions can be written as short text, one item per line:
 
 ```
-10 Get ready                  # timed interval: seconds (or m:ss, e.g. 1:30) + name
+10 Get ready                  # timed interval: seconds (or m:ss / h:mm:ss, e.g. 1:30) + name
 8x {                          # repeat 8 times
   20 [Push-ups, Squats]       # list of names: the next name in every round
   10 Rest !last               # !last: left out in the last round (no rest at the end)
 }
 b 10 push-ups                 # button interval: counts up until you press the button
 breath 1.5 1.5 30 Breathe     # breathing: seconds in, seconds out, number of breaths
+session Warm-up               # another session (stays linked, see "Sessions")
 ```
 
 Options like `!last` go at the end of a line (for a loop: after its `}`).

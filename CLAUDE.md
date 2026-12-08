@@ -111,13 +111,26 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
 - Loops can have a name: `10x Warm-up {` (JSON `"name": "Warm-up"`), shown as "Warm-up 2 / 10".
   Without a name the default "Round" is used. With nested loops each level shows its own name
   ("Set 2 / 3 › Round 5 / 8"); a name equal to the one before is not repeated ("Round 2 / 3 › 5 / 8").
-- More code rules: time can be seconds or m:ss (`1:30`); `#` starts a comment (at line start
+- More code rules: time can be seconds, m:ss (`1:30`) or h:mm:ss (`1:00:00`); the code and
+  the block editor's "Time" field write times below a minute in seconds, then m:ss / h:mm:ss; `#` starts a comment (at line start
   or after a space); names may be left out (defaults: "Interval", "Press when done", "Breathe");
   names with `, [ ] # !` go in "double quotes". Errors are shown with their line number.
 - Editor: one screen with two tabs, Blocks and Code, that edit the same session JSON.
   Switching to Blocks or saving is only possible when the code has no mistakes.
-  Blocks: + Timed / Button / Breathing / Loop, each block has move up/down, duplicate, delete.
+  Blocks: + Timed / Button / Breathing / Loop / Session, each block has move up/down, duplicate, delete.
   Cancel with changes asks "Discard your changes?".
+- Sessions inside sessions (decided): `session Warm-up` (JSON { kind: "session", sessionId,
+  name } – name is only a fallback for display; options like `!last` work). It stays linked:
+  changing "Warm-up" changes every session that uses it. Works inside loops. In the steps it is
+  a level without rounds ({ name, session: true }): the running screen shows
+  "Round 1 / 3 › Warm-up › Warm 2 / 2"; name lists and !last inside it follow only its own loops.
+  Name in code matched like session names (names.js sameName); a rename shows up everywhere.
+  A session may not contain itself (also not deeper): the editor shows an error.
+  Deleting a used session warns ("It is used in …"); a missing one is left out when running and
+  the editor shows an error until it is removed or replaced.
+  db.js keeps all sessions in memory (knownSession / knownSessions), so steps.js and
+  session-code.js can find them without waiting; buildSteps / summarize / describeItems /
+  findProblem take the session's own id.
 - Drag and drop in the block editor (pointer events, so mouse, touch and pen work): grab the ⠿
   handle, a line shows the drop place, blocks can go into and out of loops (lower half of a
   loop's header = top of that loop), a loop moves with everything inside it, Esc cancels,
@@ -177,7 +190,9 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   The syntax must stay extendable: later versions add more lists/strings per interval
   (sounds, images, GIFs, spoken text), so lists `[a, b, c]` must work for any field.
   The code is converted to/from JSON (JSON is what gets stored and synced).
-- Running screen: very large countdown, interval name, next interval, progress
+- Running screen: very large countdown, interval name, next interval, progress.
+  The countdown shows 45 / 1:30 / 1:00:00; its font size shrinks with the text length
+  (CSS --chars, set in run-screen.js) so "10:00" and "1:00:00" fit on phones.
 - Sound beeps for the last 3 (changeable) seconds and at each change; vibration on Android.
   Settings "countdown" (on/off, default on) and "countdownSeconds" (1 to 10, default 3).
   Switching the countdown off keeps the beep at each change.
