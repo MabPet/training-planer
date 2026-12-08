@@ -7,7 +7,11 @@
 //   meta         small app values, e.g. { key: "presetsAdded", value: true }
 //
 // Deleted sessions and plans are NOT removed: they keep { deleted: true } so that the
-// sync folder (later) does not bring them back from another device.
+// sync folder does not bring them back from another device.
+//
+// After a session or plan is saved, the event "local-data-changed" is sent, so the sync
+// folder (sync.js) can write the change. Saves made by the sync itself pass
+// source = "sync" and send no event.
 
 const DB_NAME = "training-planer";
 const DB_VERSION = 2; // 1: sessions, meta   2: + plans, completions
@@ -58,8 +62,9 @@ export function getAllSessions() {
   return withStore("sessions", "readonly", (store) => store.getAll());
 }
 
-export function putSession(session) {
-  return withStore("sessions", "readwrite", (store) => store.put(session));
+export async function putSession(session, source) {
+  await withStore("sessions", "readwrite", (store) => store.put(session));
+  changed(source);
 }
 
 // All training plans, including deleted ones (needed for sync).
@@ -67,8 +72,13 @@ export function getAllPlans() {
   return withStore("plans", "readonly", (store) => store.getAll());
 }
 
-export function putPlan(plan) {
-  return withStore("plans", "readwrite", (store) => store.put(plan));
+export async function putPlan(plan, source) {
+  await withStore("plans", "readwrite", (store) => store.put(plan));
+  changed(source);
+}
+
+function changed(source) {
+  if (source !== "sync") window.dispatchEvent(new Event("local-data-changed"));
 }
 
 // Finished sessions: { id, sessionId, sessionName, day: "YYYY-MM-DD", finishedAt, seconds }

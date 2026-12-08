@@ -1114,3 +1114,13 @@ main.page-wide { max-width: 64rem; }
 }
 
 input:disabled { opacity: 0.5; }
+
+/* ---------- Sync folder (Settings) ---------- */
+.sync-status { margin: 0.5rem 0; font-weight: 600; }
+.sync-problems { padding-left: 1.25rem; }
+.sync-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sync-buttons .card-button { flex: 1 1 9rem; }

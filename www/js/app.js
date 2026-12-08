@@ -14,6 +14,7 @@ import { renderCalendar } from "./calendar.js";
 import { setupSettingsPage, renderSettingsPage } from "./settings.js";
 import { unlockAudio, previewBreath } from "./sound.js";
 import { iconText } from "./icons.js";
+import { startSync } from "./sync.js";
 
 // ---------- Pages (Home, Sessions, Training plan, Calendar) ----------
 //
@@ -43,11 +44,7 @@ async function showPage(moveFocus) {
   document.getElementById("back-home").hidden = name === "";
   document.title = name === "" ? "Training Planer" : `${PAGES[name].title} – Training Planer`;
 
-  if (name === "") await renderHome();
-  if (name === "sessions") await refreshList();
-  if (name === "plan") await renderPlanPage();
-  if (name === "calendar") await renderCalendar();
-  if (name === "settings") renderSettingsPage();
+  await renderPage();
 
   // screen readers: start reading at the new page's heading
   if (moveFocus) {
@@ -55,6 +52,16 @@ async function showPage(moveFocus) {
     if (heading) heading.focus();
   }
   window.scrollTo(0, 0);
+}
+
+// Draws the open page again from the database (e.g. after the sync brought new data)
+async function renderPage() {
+  const name = currentPageName();
+  if (name === "") await renderHome();
+  if (name === "sessions") await refreshList();
+  if (name === "plan") await renderPlanPage();
+  if (name === "calendar") await renderCalendar();
+  if (name === "settings") renderSettingsPage();
 }
 
 // ---------- Theme (system / light / dark) ----------
@@ -274,6 +281,10 @@ setupSettingsPage({
 window.addEventListener("hashchange", () => showPage(true));
 await addPresetsOnce();
 await showPage(false);
+
+// ---------- Sync folder (see sync.js) ----------
+window.addEventListener("sync-changed-data", () => renderPage());
+startSync();
 
 // ---------- Offline (service worker, see sw.js) ----------
 //

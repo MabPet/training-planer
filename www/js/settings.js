@@ -4,6 +4,9 @@
 // (you may want sounds on the phone but not on the laptop), so they are not synced.
 
 import { localVoices, onVoicesChanged, speak } from "./speech.js";
+import {
+  syncSupported, chooseFolder, syncNow, forgetFolder, folderName, getSyncStatus, onSyncStatus,
+} from "./sync.js";
 
 const KEY = "settings";
 
@@ -87,7 +90,57 @@ function setupCountdown() {
   box.checked = getSetting("countdown");
 }
 
+// ---------- Sync folder ----------
+
+function showSyncStatus(status) {
+  const text = document.getElementById("sync-status");
+  const problems = document.getElementById("sync-problems");
+  const choose = document.getElementById("btn-sync-choose");
+  const now = document.getElementById("btn-sync-now");
+  const stop = document.getElementById("btn-sync-stop");
+  const name = folderName();
+
+  choose.textContent = status.state === "off" ? "Choose folder" : "Choose another folder";
+  now.hidden = status.state === "off";
+  stop.hidden = status.state === "off";
+  now.textContent = status.state === "needs-permission" ? "Allow and sync" : "Sync now";
+  problems.hidden = true;
+  problems.innerHTML = "";
+
+  if (status.state === "off") {
+    text.textContent = "Not syncing. Your data is only on this device.";
+  } else if (status.state === "needs-permission") {
+    text.textContent = `Folder "${name}": the browser needs your OK again. Press "Allow and sync".`;
+  } else if (status.state === "error") {
+    text.textContent = `Could not use the folder "${name}" (${status.message}). Please choose it again.`;
+  } else {
+    const at = new Date(status.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    text.textContent = `Synced with the folder "${name}" at ${at}.`;
+    const lines = [
+      ...status.conflicts.map((file) =>
+        `Conflict copy not used: ${file}. Two devices changed the same item at the same time. ` +
+        "Check the item in the app, then delete this file from the folder."),
+      ...status.broken.map((file) => `Could not read: ${file} (it may still be syncing).`),
+    ];
+    for (const line of lines) problems.append(Object.assign(document.createElement("li"), { textContent: line }));
+    problems.hidden = lines.length === 0;
+  }
+}
+
+function setupSync() {
+  const supported = syncSupported();
+  document.getElementById("sync-unsupported").hidden = supported;
+  document.getElementById("sync-controls").hidden = !supported;
+  if (!supported) return;
+  document.getElementById("btn-sync-choose").addEventListener("click", chooseFolder);
+  document.getElementById("btn-sync-now").addEventListener("click", () => syncNow({ ask: true }));
+  document.getElementById("btn-sync-stop").addEventListener("click", forgetFolder);
+  onSyncStatus(showSyncStatus);
+  showSyncStatus(getSyncStatus());
+}
+
 export function setupSettingsPage({ previewBreath }) {
+  setupSync();
   setupCountdown();
   connectCheckbox("setting-breath-sound", "breathSound");
   document.getElementById("btn-preview-breath").addEventListener("click", previewBreath);

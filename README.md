@@ -9,7 +9,8 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > plan them in training plans and see them in a calendar. It can be installed as an offline
 > web app.
 > Four example sessions are included (Tabata, Tabata 3 sets, Wim Hof breathing, Push-ups & squats).
-> The sync folder and the Android and desktop apps are not built yet.
+> A sync folder keeps sessions and plans in step across devices (Chrome / Edge for now).
+> The Android and desktop apps are not built yet.
 
 ## Home page
 
@@ -147,6 +148,33 @@ After the first visit it works offline like the local version.
 One-time setup per repository: on github.com, *Settings → Pages →
 Source: GitHub Actions*.
 
+## Sync folder
+
+Settings → **Sync folder** → *Choose folder*. The app then keeps your sessions and training
+plans in that folder as small files:
+
+```
+session/<id>.json     one file per session
+plan/<id>.json        one file per training plan
+```
+
+Sync the folder to your other devices with a program like **Syncthing** or **Nextcloud**
+and choose the same folder there. The app itself sends nothing anywhere.
+
+- It syncs when the app starts, when you come back to it, and a second after you save something.
+  *Sync now* does it at once.
+- When the same session was changed on two devices, the newer change wins.
+- Deleted sessions and plans keep a tiny file with `"deleted": true`, so another device
+  does not bring them back. Don't delete those files.
+- Syncthing conflict copies (`…sync-conflict-….json`) are not used; the Settings page lists
+  them so you can check the item and delete the copy.
+- *Stop syncing* only makes the app forget the folder; the files stay.
+- Works in **Chrome and Edge** (Firefox and Safari cannot open folders). After restarting the
+  browser it may ask again: press *Allow and sync* in Settings. The Android and desktop apps
+  will get it too.
+- Not synced yet: the order of the session list and which sessions you finished
+  (coming in the next step). Settings stay per device.
+
 ## Session code
 
 Sessions can be written as short text, one item per line:
@@ -194,7 +222,7 @@ Without names: "Round 2 / 3 › 5 / 8".
 | Folder        | What is inside                                       |
 |---------------|------------------------------------------------------|
 | `www/`        | The whole app (HTML, CSS, JavaScript)                |
-| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete) |
+| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete), `sync.js` is the sync folder |
 | `www/css/`    | Styles, light and dark theme                         |
 | `www/icons/`  | App icons (192 and 512 pixels, and a "maskable" one for Android) |
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |

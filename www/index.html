@@ -155,6 +155,24 @@
           (language / speech).</p>
         <button id="btn-test-voice" class="card-button" type="button">▶ Test the voice</button>
       </section>
+
+      <section class="settings-group" aria-labelledby="settings-sync-title">
+        <h3 id="settings-sync-title">Sync folder</h3>
+        <p class="hint">Saves your sessions and training plans as small files in a folder you
+          choose. Sync that folder with a program like Syncthing or Nextcloud, and they appear
+          on your other devices too. Nothing is sent anywhere by this app.</p>
+        <p id="sync-unsupported" class="hint" hidden>This browser cannot use a folder. It works in
+          Chrome and Edge, and later in the Android and desktop apps.</p>
+        <div id="sync-controls">
+          <p id="sync-status" class="sync-status" role="status"></p>
+          <ul id="sync-problems" class="hint sync-problems" hidden></ul>
+          <div class="sync-buttons">
+            <button id="btn-sync-choose" class="card-button" type="button">Choose folder</button>
+            <button id="btn-sync-now" class="card-button" type="button">Sync now</button>
+            <button id="btn-sync-stop" class="card-button danger-text" type="button">Stop syncing</button>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 

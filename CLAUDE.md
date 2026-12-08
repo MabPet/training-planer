@@ -45,6 +45,17 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   otherwise another device brings them back.
 - Ignore Syncthing conflict files (*.sync-conflict-*) and show a hint instead.
 - Read the folder at app start and when the app comes back to the foreground.
+- Built (sync.js), step 1: sessions and plans. Browser: File System Access API
+  (showDirectoryPicker, Chrome/Edge); the folder handle is kept in IndexedDB meta
+  "syncFolder". Without permission after a restart the Settings page shows "Allow and sync"
+  (requestPermission needs a click). db.js putSession/putPlan send "local-data-changed"
+  (not for saves with source "sync"); sync.js syncs 1 s later. After the sync changed local
+  data it sends "sync-changed-data" and app.js redraws the open page.
+  Files whose name is not "<id>.json" of the id inside, or that do not parse, are skipped
+  and listed in Settings, like *.sync-conflict-* files.
+  Example sessions have updatedAt 0, so any edit / delete from another device wins.
+- Next steps: session order file and completions; Android (Capacitor) and Tauri need their
+  own folder access (keep the folder functions in sync.js small and replaceable).
 
 ## Features (version 1)
 - Create, edit, delete and duplicate different types of sessions
