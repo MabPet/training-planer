@@ -9,6 +9,7 @@
 //   completion/<id>.json   one file per finished session (the "done" history; these never
 //                       change, so new ones are simply copied both ways)
 //   session-order.json  the order of the session list
+//   training-planer.ics the training plan for calendar programs (only written, see ics.js)
 // Deleted ones keep a small file with "deleted": true, otherwise another device would
 // bring them back.
 //
@@ -25,6 +26,7 @@ import {
   getAllSessions, putSession, getAllPlans, putPlan, getAllCompletions, putCompletion,
   getSessionOrder, putSessionOrder, getMeta, setMeta,
 } from "./db.js";
+import { calendarFileText, CALENDAR_FILE } from "./ics.js";
 
 const KINDS = [
   { folder: "session", getAll: getAllSessions, put: putSession },
@@ -108,9 +110,13 @@ async function writeFile(name, data) {
 }
 
 async function writeJson(dir, fileName, data) {
+  await writeText(dir, fileName, JSON.stringify(data, null, 2));
+}
+
+async function writeText(dir, fileName, text) {
   const file = await dir.getFileHandle(fileName, { create: true });
   const writable = await file.createWritable();
-  await writable.write(JSON.stringify(data, null, 2));
+  await writable.write(text);
   await writable.close();
 }
 
@@ -168,6 +174,19 @@ async function syncOrder(problems) {
   return false;
 }
 
+// The calendar file: only written when it changed, so sync programs do not upload it
+// again and again
+async function writeCalendarFile() {
+  const text = await calendarFileText();
+  try {
+    const old = await (await (await folder.getFileHandle(CALENDAR_FILE)).getFile()).text();
+    if (old === text) return;
+  } catch {
+    // not there yet
+  }
+  await writeText(folder, CALENDAR_FILE, text);
+}
+
 async function runSync(ask) {
   if (!folder) {
     setStatus({ state: "off" });
@@ -184,6 +203,7 @@ async function runSync(ask) {
       if (await syncKind(kind, problems)) changedHere = true;
     }
     if (await syncOrder(problems)) changedHere = true;
+    await writeCalendarFile();
     setStatus({ state: "ok", lastSync: Date.now(), ...problems });
     // show the new data on the page that is open
     if (changedHere) window.dispatchEvent(new Event("sync-changed-data"));

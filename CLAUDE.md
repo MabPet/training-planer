@@ -26,10 +26,16 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   `.github/workflows/pages.yml` uploads `www/` as it is on every push to main
   (official actions/* only, no build). Pages source must be "GitHub Actions".
 - `www/manifest.webmanifest` (name, icons, standalone) and `www/sw.js` (service worker).
-- Cache strategy "stale while revalidate": the cached file is served at once and updated in
-  the background, so updates show at the next start. No version number to bump.
-- The service worker caches only a few core files itself; app.js sends it the list of all
-  files the page loaded (performance resource entries), so new JS files need no list update.
+- Cache strategy "cache first, update all or nothing" (decided, replaced stale while
+  revalidate, which could mix old and new modules in one start): the app is always served
+  from the cache (network only for files not cached yet). After load, app.js messages the
+  service worker, which downloads ALL files (fetch cache "no-cache") into memory and only
+  then replaces the cache (and deletes files no longer used). Offline / 5xx = nothing
+  changes. Updates show at the next start. No version number to bump.
+- The files are found by following references: index.html (src/href), JS imports
+  (from / import "…" / import("…")), CSS url(), manifest icons; plus the files the page
+  loaded (performance entries, sent by app.js). So new files need no list update.
+  404s are skipped (a misread reference must not block updates); the start page must exist.
 - Registered only for http(s) pages (not needed in the Capacitor / Tauri apps).
 - Icons: www/icons (blue square with the white stopwatch of the Sessions tile; drawn once with
   a Python/Pillow script, not part of the project).
@@ -57,6 +63,16 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
 - Step 2 (built): completion/<id>.json (completions never change: only missing ones are
   copied both ways) and session-order.json { ids, updatedAt } (meta "sessionOrder" +
   "sessionOrderUpdatedAt", db.js getSessionOrder / putSessionOrder; newer wins).
+- Step 3 (built): calendar file (ics.js) training-planer.ics, written by sync.js into the
+  sync folder after each sync (only when the text changed; DTSTAMP = today, so it changes at
+  most once a day otherwise), and "Save calendar file" in Settings (download, any browser).
+  Same rules as the Calendar page (dayReader() in plan.js is shared by both): active plans,
+  last 4 weeks + next 8 weeks; fixed = "Name" / "✓ Name" / "✕ Name (missed)" at their time
+  (length = session length, at least 15 min) or all-day; other completions at the time done;
+  flexible = one all-day entry on the first day of each unit ("Flexible (Plan): HIIT 1/2").
+  Fixed UIDs (planId-entryId-day, completion id, planId-flexible-unitStart), floating local
+  times, read-only. Users subscribe to it via a Nextcloud share link (Nextcloud Calendar,
+  DAVx⁵ / ICSx⁵ → Etar, Google "From URL"). No CalDAV writing (would need network + passwords).
 - Next: Android (Capacitor) and Tauri need their own folder access (keep the folder
   functions in sync.js small and replaceable).
 
@@ -202,7 +218,7 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
      with a 2 minute pause in between (4 pauses, no pause after the last round).
      Code: `5x { b [10 push-ups, 15 squats]  120 [Rest - squats next, Rest - push-ups next] !last }`
 
-## Later (not now)
+## Later (after two weeks of testing)
 Everything here should be possible to implement after the implementation of **version 1**
 - own sounds instead of the beeps / breathing sound: it will be possible to add your own sounds saved locally (either a single string to the location or a list of strings when the interval is inside a loop)
 - You can also add images or GIFs to intervals (either a single string to the location or a list of strings when the interval is inside a loop) stored locally
@@ -211,6 +227,12 @@ Everything here should be possible to implement after the implementation of **ve
 - for now only an English version, but languages will be added
 - connection of the calendar with tools like google or proton calendar or synchronized with a personal calendar with e.g. nextcloud
 - it will be possible to start playing a music playlist with the start of a session
+- Certain values can be recorded for a session. This can be internal values (e.g. meditation time) or external values (e.g. kilometers, exertion level). External values will be inquired from the user at the end of a session.
+- Rework of the training plan editor:
+    - Training plans are used either for holding a specific level, getting used to a habit or for reaching a goal. Currently, the last point is not considered in the app.
+    - You can define variables inside of sessions (e.g. run x kilometers). The value of those variables are defined in the training plan either by adding a fixed value or by adding a function and a starting and target value or target date (e.g. starting value: 5km, ending value: 32km, increase by 5%/(training plan unit))
+- Rework of the calendar:
+    - 
 - Compatibility with iOS and smartwatches
 - A dedicated page where people can publish their training plans and sessions. (sharing JSON files should be possible before though)
 ## Timer accuracy

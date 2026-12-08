@@ -5,7 +5,7 @@
 // Keyboard: arrow keys move between days, Page Up / Page Down change the month.
 
 import { getAllPlans, getAllSessions, getAllCompletions } from "./db.js";
-import { unitFor, planStatus, fixedDays } from "./plan.js";
+import { unitFor, dayReader } from "./plan.js";
 import { addDays, today, weekdayOf, formatDay, WEEKDAYS } from "./dates.js";
 import { startSession } from "./run-screen.js";
 
@@ -21,67 +21,15 @@ function el(tag, props = {}, children = []) {
 // Data loaded from the database (renderCalendar loads it, draw() only uses it)
 let plans = [];
 let sessionById = new Map();
-let completions = [];
-let statusCache = new Map(); // "planId|unitStart" -> planStatus result
+let reader = null; // see dayReader() in plan.js
 
 let selectedDay = null; // "YYYY-MM-DD"
 let viewMonth = null;   // first day of the shown month, "YYYY-MM-01"
 
 // ===================== What happens on a day =====================
 
-// The status of a plan unit, as far as it is known today
-function unitStatus(plan, unit, todayDay) {
-  const key = plan.id + "|" + unit.start;
-  if (!statusCache.has(key)) {
-    const asOf = unit.end < todayDay ? unit.end : todayDay;
-    statusCache.set(key, planStatus(plan, asOf, completions));
-  }
-  return statusCache.get(key);
-}
-
-// Everything to show for one day:
-//   [ { type: "fixed", state: "done" | "planned" | "missed", session, plan, time, entryDay },
-//     { type: "done", completion } ]   // finished sessions not belonging to a fixed entry that day
-function itemsForDay(day) {
-  const todayDay = today();
-  const items = [];
-
-  for (const plan of plans) {
-    const unit = unitFor(plan, day);
-    if (!unit) continue;
-    const entries = plan.entries.filter(
-      (e) => e.kind === "fixed" && fixedDays(e).includes(unit.dayNumber)
-    );
-    if (entries.length === 0) continue;
-    // a unit in the future: everything is just planned
-    const status = unit.start > todayDay ? null : unitStatus(plan, unit, todayDay);
-    for (const entry of entries) {
-      const session = sessionById.get(entry.sessionId);
-      if (!session) continue;
-      let state = status ? status.fixed.find((f) => f.entry === entry && f.dayNumber === unit.dayNumber).state : "upcoming";
-      if (state === "today" && day < todayDay) state = "missed"; // last day of a past unit
-      if (state === "today" || state === "upcoming") state = "planned";
-      items.push({ type: "fixed", state, session, plan, time: entry.time, entryDay: day, unit });
-    }
-  }
-  items.sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
-
-  // finished sessions on this day; one per "done" fixed entry of the same session is
-  // already shown by that entry
-  const used = new Map();
-  for (const item of items) {
-    if (item.state === "done") used.set(item.session.id, (used.get(item.session.id) || 0) + 1);
-  }
-  for (const completion of completions.filter((c) => c.day === day)) {
-    const left = used.get(completion.sessionId) || 0;
-    if (left > 0) {
-      used.set(completion.sessionId, left - 1);
-      continue;
-    }
-    items.push({ type: "done", completion });
-  }
-  return items;
-}
+const itemsForDay = (day) => reader.itemsForDay(day);
+const unitStatus = (plan, unit) => reader.unitStatus(plan, unit);
 
 const STATE_TEXT = { done: "done", planned: "planned", missed: "missed" };
 const STATE_SYMBOL = { done: "✓", planned: "●", missed: "✕" };
@@ -104,8 +52,7 @@ export async function renderCalendar() {
   ]);
   plans = allPlans.filter((p) => !p.deleted && p.active);
   sessionById = new Map(sessions.filter((s) => !s.deleted).map((s) => [s.id, s]));
-  completions = allCompletions;
-  statusCache = new Map();
+  reader = dayReader(plans, sessionById, allCompletions, today());
   if (!selectedDay) selectDay(today());
   draw();
 }
@@ -231,7 +178,7 @@ function drawDetail() {
   for (const plan of plans) {
     const unit = unitFor(plan, selectedDay);
     if (!unit || unit.start > todayDay) continue;
-    const status = unitStatus(plan, unit, todayDay);
+    const status = unitStatus(plan, unit);
     for (const { entry, done } of status.flexible) {
       const session = sessionById.get(entry.sessionId);
       if (!session) continue;

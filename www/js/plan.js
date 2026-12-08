@@ -143,6 +143,68 @@ export function planStatus(plan, day, completions) {
   return { unit, fixed, flexible };
 }
 
+// What happens on each day, for the calendar page and the calendar file (ics.js).
+// plans: the active plans, sessionById: Map of the sessions that are not deleted.
+//   reader.itemsForDay(day) ->
+//     [ { type: "fixed", state: "done" | "planned" | "missed", session, plan, entry, time, unit },
+//       { type: "done", completion } ]  // finished sessions not belonging to a fixed entry that day
+//   reader.unitStatus(plan, unit) -> planStatus() of that unit, as far as it is known today
+export function dayReader(plans, sessionById, completions, todayDay) {
+  const cache = new Map(); // "planId|unitStart" -> planStatus result
+
+  function unitStatus(plan, unit) {
+    const key = plan.id + "|" + unit.start;
+    if (!cache.has(key)) {
+      const asOf = unit.end < todayDay ? unit.end : todayDay;
+      cache.set(key, planStatus(plan, asOf, completions));
+    }
+    return cache.get(key);
+  }
+
+  function itemsForDay(day) {
+    const items = [];
+    for (const plan of plans) {
+      const unit = unitFor(plan, day);
+      if (!unit) continue;
+      const entries = plan.entries.filter(
+        (e) => e.kind === "fixed" && fixedDays(e).includes(unit.dayNumber)
+      );
+      if (entries.length === 0) continue;
+      // a unit in the future: everything is just planned
+      const status = unit.start > todayDay ? null : unitStatus(plan, unit);
+      for (const entry of entries) {
+        const session = sessionById.get(entry.sessionId);
+        if (!session) continue;
+        let state = status
+          ? status.fixed.find((f) => f.entry === entry && f.dayNumber === unit.dayNumber).state
+          : "upcoming";
+        if (state === "today" && day < todayDay) state = "missed"; // last day of a past unit
+        if (state === "today" || state === "upcoming") state = "planned";
+        items.push({ type: "fixed", state, session, plan, entry, time: entry.time, unit });
+      }
+    }
+    items.sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+
+    // finished sessions on this day; one per "done" fixed entry of the same session is
+    // already shown by that entry
+    const used = new Map();
+    for (const item of items) {
+      if (item.state === "done") used.set(item.session.id, (used.get(item.session.id) || 0) + 1);
+    }
+    for (const completion of completions.filter((c) => c.day === day)) {
+      const left = used.get(completion.sessionId) || 0;
+      if (left > 0) {
+        used.set(completion.sessionId, left - 1);
+        continue;
+      }
+      items.push({ type: "done", completion });
+    }
+    return items;
+  }
+
+  return { itemsForDay, unitStatus };
+}
+
 // For the home page: which sessions are due today, and which are still open this unit.
 //   {
 //     plansExist, hasPlan,                                    // any plans / any active plan

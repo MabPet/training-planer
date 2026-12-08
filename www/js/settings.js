@@ -7,6 +7,7 @@ import { localVoices, onVoicesChanged, speak } from "./speech.js";
 import {
   syncSupported, chooseFolder, syncNow, forgetFolder, folderName, getSyncStatus, onSyncStatus,
 } from "./sync.js";
+import { downloadCalendarFile } from "./ics.js";
 
 const KEY = "settings";
 
@@ -141,6 +142,7 @@ function setupSync() {
 
 export function setupSettingsPage({ previewBreath }) {
   setupSync();
+  document.getElementById("btn-save-calendar").addEventListener("click", downloadCalendarFile);
   setupCountdown();
   connectCheckbox("setting-breath-sound", "breathSound");
   document.getElementById("btn-preview-breath").addEventListener("click", previewBreath);

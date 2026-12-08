@@ -9,7 +9,8 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > plan them in training plans and see them in a calendar. It can be installed as an offline
 > web app.
 > Four example sessions are included (Tabata, Tabata 3 sets, Wim Hof breathing, Push-ups & squats).
-> A sync folder keeps sessions and plans in step across devices (Chrome / Edge for now).
+> A sync folder keeps sessions and plans in step across devices (Chrome / Edge for now),
+> and the plan can be shown in calendar programs (calendar file).
 > The Android and desktop apps are not built yet.
 
 ## Home page
@@ -134,8 +135,10 @@ keeps a copy of all app files in the browser. Your data is stored in the browser
 - **Install it** (Chrome / Edge): the install icon in the address bar, or the menu
   → *Install Training Planer*. On Android Chrome: menu → *Add to home screen* / *Install app*.
   It then opens in its own window with its own icon.
-- **Updates**: the saved copy is used first and updated in the background, so a new version
-  shows up at the **next** start. While developing, press **Ctrl+F5**: that always loads the
+- **Updates**: the app always starts from the saved copy. After it has started, the new
+  version is downloaded in the background, **all files at once**: the copy is only replaced
+  when every file arrived, so a start never mixes old and new files. A new version shows up
+  at the **next** start. While developing, press **Ctrl+F5**: that always loads the
   newest files.
 
 ### Online version (GitHub Pages)
@@ -158,6 +161,7 @@ session/<id>.json      one file per session
 plan/<id>.json         one file per training plan
 completion/<id>.json   one file per finished session (what Home and the Calendar show as done)
 session-order.json     the order of your session list
+training-planer.ics    your training plan for calendar programs (see below)
 ```
 
 Sync the folder to your other devices with a program like **Syncthing** or **Nextcloud**
@@ -175,6 +179,39 @@ and choose the same folder there. The app itself sends nothing anywhere.
   browser it may ask again: press *Allow and sync* in Settings. The Android and desktop apps
   will get it too.
 - Settings (sounds, voice, theme) stay per device and are not synced.
+
+## Calendar file (Google Calendar, Nextcloud, Etar)
+
+The app can make a calendar file, `training-planer.ics`, that calendar programs can show
+next to your other appointments. It contains the same as the Calendar page, for the
+**last 4 weeks** and the **next 8 weeks**:
+
+- sessions on fixed days, at their time (or all day): `Tabata`, `✓ Tabata` (done),
+  `✕ Tabata (missed)`
+- other finished sessions, at the time you did them
+- flexible sessions: one all-day entry at the start of each week, e.g.
+  `Flexible (Winter plan): HIIT 1/2`
+
+Calendar programs can only **show** it: moving an entry there does not change your plan.
+
+How to get it:
+
+- **With a sync folder**: the app keeps `training-planer.ics` in that folder up to date
+  (every time it syncs, only when something changed).
+- **Without**: Settings → **Save calendar file** downloads it (every browser). Import it into
+  your calendar program; save it again after you change your plan.
+
+Showing it in your calendars (when the sync folder is synced with **Nextcloud**):
+
+1. In Nextcloud *Files*, share `training-planer.ics` with a **share link** and copy the link
+   (add `/download` at the end of the link).
+2. **Nextcloud Calendar**: *+ New calendar → New subscription from link*, paste the link.
+3. **Etar (Android)**: with **DAVx⁵** (F-Droid) your Nextcloud calendars, including this
+   subscription, appear in Etar. Or subscribe to the link directly with **ICSx⁵** (F-Droid).
+4. **Google Calendar** (in a web browser): *Other calendars → + → From URL*, paste the link.
+   Google only checks it about every 12–24 hours.
+
+Anyone who has the share link can see your training times, so do not post it anywhere.
 
 ## Session code
 
@@ -223,7 +260,7 @@ Without names: "Round 2 / 3 › 5 / 8".
 | Folder        | What is inside                                       |
 |---------------|------------------------------------------------------|
 | `www/`        | The whole app (HTML, CSS, JavaScript)                |
-| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete), `sync.js` is the sync folder |
+| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete), `sync.js` is the sync folder, `ics.js` makes the calendar file |
 | `www/css/`    | Styles, light and dark theme                         |
 | `www/icons/`  | App icons (192 and 512 pixels, and a "maskable" one for Android) |
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |

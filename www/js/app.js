@@ -295,7 +295,8 @@ async function setupOffline() {
   try {
     await navigator.serviceWorker.register("sw.js");
     const registration = await navigator.serviceWorker.ready;
-    // tell the service worker every file this page loaded, so it can save them all
+    // the page has loaded: the service worker now looks for a new version of the app
+    // (all files at once, see sw.js); it also gets every file this page loaded
     const files = performance
       .getEntriesByType("resource")
       .map((entry) => entry.name)
