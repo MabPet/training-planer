@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         // our own small plugins (see www/js/native.js)
         registerPlugin(PhonePlugin.class);
         registerPlugin(SpeechPlugin.class);
+        registerPlugin(FolderPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

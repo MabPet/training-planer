@@ -19,14 +19,16 @@
 // It runs at the start, when the app comes back to the foreground and shortly after
 // something was saved.
 //
-// Which apps can use it: Chrome and Edge (File System Access API). Firefox and Safari
-// cannot pick a folder; the Android and desktop apps get their own way later.
+// Which apps can use it: Chrome and Edge (File System Access API) and the Android app
+// (its own plugin, FolderPlugin.java). Firefox and Safari cannot pick a folder; the desktop
+// app gets its own way later.
 
 import {
   getAllSessions, putSession, getAllPlans, putPlan, getAllCompletions, putCompletion,
   getSessionOrder, putSessionOrder, getMeta, setMeta,
 } from "./db.js";
 import { calendarFileText, CALENDAR_FILE } from "./ics.js";
+import { isAndroidApp, callNative } from "./native.js";
 
 const KINDS = [
   { folder: "session", getAll: getAllSessions, put: putSession },
@@ -37,7 +39,7 @@ const KINDS = [
 
 const ORDER_FILE = "session-order.json";
 
-let folder = null;     // the chosen folder (a directory handle), saved in IndexedDB meta
+let folder = null;     // the chosen folder (see "Folder access"), saved in IndexedDB meta
 let running = null;    // the sync that is running right now (a Promise)
 let again = false;     // something changed while syncing: sync once more afterwards
 let saveTimer = null;
@@ -60,7 +62,7 @@ function setStatus(newStatus) {
 }
 
 export function syncSupported() {
-  return "showDirectoryPicker" in window;
+  return isAndroidApp || "showDirectoryPicker" in window;
 }
 
 export function folderName() {
@@ -68,29 +70,116 @@ export function folderName() {
 }
 
 // ---------- Folder access ----------
+//
+// The folder is used through a small object with the same functions in the browser and in
+// the Android app, so the syncing below does not care which one it is:
+//   name                  the folder's name (shown on the Settings page)
+//   saved                 what is kept in IndexedDB meta "syncFolder"
+//   allowed(ask)          may the app use the folder? (ask = show the browser's question)
+//   list(sub)             the *.json files in a subfolder ("" = the folder itself), created
+//                         if missing: [{ name, text }] (text is null for conflict copies)
+//   read(path)            a file's text, or null if it is missing
+//   write(path, text)     write a file (created if missing)
+// A path is "file" or "subfolder/file".
 
-// The browser asks once per visit (or remembers it, if you allowed that).
-// ask = true may only be used right after a click (the browser shows a question).
-async function hasPermission(ask) {
-  const options = { mode: "readwrite" };
-  if ((await folder.queryPermission(options)) === "granted") return true;
-  if (!ask) return false;
-  return (await folder.requestPermission(options)) === "granted";
+function splitPath(path) {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? ["", path] : [path.slice(0, slash), path.slice(slash + 1)];
+}
+
+// Browser (Chrome, Edge): the File System Access API, `handle` is a directory handle
+function browserFolder(handle) {
+  const dirOf = (sub, create) => (sub ? handle.getDirectoryHandle(sub, { create }) : handle);
+  return {
+    name: handle.name,
+    saved: handle,
+    // The browser asks once per visit (or remembers it, if you allowed that).
+    // ask = true may only be used right after a click (the browser shows a question).
+    async allowed(ask) {
+      const options = { mode: "readwrite" };
+      if ((await handle.queryPermission(options)) === "granted") return true;
+      if (!ask) return false;
+      return (await handle.requestPermission(options)) === "granted";
+    },
+    async list(sub) {
+      const dir = await dirOf(sub, true);
+      const files = [];
+      for await (const [name, entry] of dir.entries()) {
+        if (entry.kind !== "file" || !name.endsWith(".json")) continue;
+        let text = null;
+        if (!name.includes(".sync-conflict-")) {
+          try {
+            text = await (await entry.getFile()).text();
+          } catch {
+            text = ""; // cannot be read right now: counts as broken
+          }
+        }
+        files.push({ name, text });
+      }
+      return files;
+    },
+    async read(path) {
+      const [sub, name] = splitPath(path);
+      try {
+        const dir = await dirOf(sub, false);
+        return await (await (await dir.getFileHandle(name)).getFile()).text();
+      } catch (error) {
+        if (error.name === "NotFoundError") return null;
+        throw error;
+      }
+    },
+    async write(path, text) {
+      const [sub, name] = splitPath(path);
+      const file = await (await dirOf(sub, true)).getFileHandle(name, { create: true });
+      const writable = await file.createWritable();
+      await writable.write(text);
+      await writable.close();
+    },
+  };
+}
+
+// Android app: the own plugin "Folder" (FolderPlugin.java, Android's folder picker).
+// `saved` = { androidUri, name }; the access stays after a restart.
+function androidFolder(saved) {
+  const uri = saved.androidUri;
+  return {
+    name: saved.name,
+    saved,
+    async allowed() {
+      return (await callNative("Folder", "hasAccess", { uri })).ok;
+    },
+    // (Android leaves out values that are null, so a missing `text` means null)
+    async list(sub) {
+      const { files } = await callNative("Folder", "list", { uri, sub });
+      return files.map((file) => ({ name: file.name, text: file.text ?? null }));
+    },
+    async read(path) {
+      return (await callNative("Folder", "read", { uri, path })).text ?? null;
+    },
+    async write(path, text) {
+      await callNative("Folder", "write", { uri, path, text });
+    },
+  };
+}
+
+// What is saved in IndexedDB → the folder object (or null)
+function folderFrom(saved) {
+  if (!saved) return null;
+  if (isAndroidApp) return saved.androidUri ? androidFolder(saved) : null;
+  return saved.androidUri ? null : browserFolder(saved);
 }
 
 // All *.json files in a subfolder: [{ fileName, data }]. Broken files are skipped.
 async function readFolder(name, problems) {
-  const dir = await folder.getDirectoryHandle(name, { create: true });
   const files = [];
-  for await (const [fileName, handle] of dir.entries()) {
-    if (handle.kind !== "file" || !fileName.endsWith(".json")) continue;
+  for (const { name: fileName, text } of await folder.list(name)) {
     // Syncthing makes "…sync-conflict-…" copies when two devices changed a file at once
     if (fileName.includes(".sync-conflict-")) {
       problems.conflicts.push(`${name}/${fileName}`);
       continue;
     }
     try {
-      const data = JSON.parse(await (await handle.getFile()).text());
+      const data = JSON.parse(text);
       // the file name must match the id inside, otherwise the file is not ours
       if (data && typeof data.id === "string" && fileName === `${data.id}.json`) {
         files.push({ fileName, data });
@@ -105,29 +194,21 @@ async function readFolder(name, problems) {
 }
 
 async function writeFile(name, data) {
-  const dir = await folder.getDirectoryHandle(name, { create: true });
-  await writeJson(dir, `${data.id}.json`, data);
+  await writeJson(`${name}/${data.id}.json`, data);
 }
 
-async function writeJson(dir, fileName, data) {
-  await writeText(dir, fileName, JSON.stringify(data, null, 2));
-}
-
-async function writeText(dir, fileName, text) {
-  const file = await dir.getFileHandle(fileName, { create: true });
-  const writable = await file.createWritable();
-  await writable.write(text);
-  await writable.close();
+async function writeJson(path, data) {
+  await folder.write(path, JSON.stringify(data, null, 2));
 }
 
 // A file directly in the sync folder, or null if it is missing.
 // Returns "broken" if it cannot be read.
 async function readTopFile(fileName) {
   try {
-    const handle = await folder.getFileHandle(fileName);
-    return JSON.parse(await (await handle.getFile()).text());
-  } catch (error) {
-    return error.name === "NotFoundError" ? null : "broken";
+    const text = await folder.read(fileName);
+    return text === null ? null : JSON.parse(text);
+  } catch {
+    return "broken";
   }
 }
 
@@ -157,8 +238,8 @@ async function syncKind(kind, problems) {
 
 // The order of the session list: the newer order wins, like a session
 async function syncOrder(problems) {
-  for await (const [fileName] of folder.entries()) {
-    if (fileName.startsWith("session-order.sync-conflict-")) problems.conflicts.push(fileName);
+  for (const { name } of await folder.list("")) {
+    if (name.startsWith("session-order.sync-conflict-")) problems.conflicts.push(name);
   }
   const mine = await getSessionOrder();
   const theirs = await readTopFile(ORDER_FILE);
@@ -170,7 +251,7 @@ async function syncOrder(problems) {
     await putSessionOrder({ ids: theirs.ids, updatedAt: theirs.updatedAt }, "sync");
     return true;
   }
-  if (!theirs || time(mine) > time(theirs)) await writeJson(folder, ORDER_FILE, mine);
+  if (!theirs || time(mine) > time(theirs)) await writeJson(ORDER_FILE, mine);
   return false;
 }
 
@@ -179,12 +260,11 @@ async function syncOrder(problems) {
 async function writeCalendarFile() {
   const text = await calendarFileText();
   try {
-    const old = await (await (await folder.getFileHandle(CALENDAR_FILE)).getFile()).text();
-    if (old === text) return;
+    if ((await folder.read(CALENDAR_FILE)) === text) return;
   } catch {
-    // not there yet
+    // cannot be read: write it again
   }
-  await writeText(folder, CALENDAR_FILE, text);
+  await folder.write(CALENDAR_FILE, text);
 }
 
 async function runSync(ask) {
@@ -192,11 +272,13 @@ async function runSync(ask) {
     setStatus({ state: "off" });
     return;
   }
-  if (!(await hasPermission(ask))) {
-    setStatus({ state: "needs-permission" });
-    return;
-  }
   try {
+    if (!(await folder.allowed(ask))) {
+      // the browser can ask again; Android lost the access (folder moved or deleted)
+      if (isAndroidApp) setStatus({ state: "error", message: "no access any more" });
+      else setStatus({ state: "needs-permission" });
+      return;
+    }
     const problems = { conflicts: [], broken: [] };
     let changedHere = false;
     for (const kind of KINDS) {
@@ -237,11 +319,19 @@ export async function syncNow({ ask = false } = {}) {
 // "Choose folder": must be called from a click
 export async function chooseFolder() {
   try {
-    folder = await window.showDirectoryPicker({ id: "training-planer-sync", mode: "readwrite" });
+    if (isAndroidApp) {
+      const picked = await callNative("Folder", "pick");
+      if (!picked.uri) return; // the user closed the folder picker
+      folder = androidFolder({ androidUri: picked.uri, name: picked.name });
+    } else {
+      folder = browserFolder(
+        await window.showDirectoryPicker({ id: "training-planer-sync", mode: "readwrite" })
+      );
+    }
   } catch {
     return; // the user closed the folder picker
   }
-  await setMeta("syncFolder", folder);
+  await setMeta("syncFolder", folder.saved);
   await syncNow({ ask: true });
 }
 
@@ -256,7 +346,7 @@ export async function forgetFolder() {
 
 export async function startSync() {
   if (!syncSupported()) return;
-  folder = (await getMeta("syncFolder")) || null;
+  folder = folderFrom(await getMeta("syncFolder"));
   await syncNow();
 
   // back in the foreground: another device may have changed something

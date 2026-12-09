@@ -42,7 +42,7 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   MainActivity before super.onCreate), no third-party plugins. www/js/native.js:
   isAndroidApp + callNative(plugin, method, options) = window.Capacitor.nativePromise (the
   bridge injects it; nothing to import). Order: 1 screen on + vibration (done), 2 reading
-  names aloud (TextToSpeech, done), 3 sync folder (Android folder picker / SAF), 4 timer with the
+  names aloud (TextToSpeech, done), 3 sync folder (Android folder picker / SAF, done), 4 timer with the
   screen off (foreground service).
 - PhonePlugin "Phone": keepScreenOn({ on }) (FLAG_KEEP_SCREEN_ON, replaces navigator.wakeLock in
   the app) and vibrate({ ms }) (replaces navigator.vibrate). run-screen.js uses them when
@@ -54,6 +54,16 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   set. Calls before the engine is ready wait (keepAlive). speech.js uses it when isAndroidApp
   (loads the voices once, onVoicesChanged fires then). Manifest: <queries> TTS_SERVICE
   (Android 11+ package visibility).
+- FolderPlugin "Folder" (sync folder, Storage Access Framework with DocumentsContract only, no
+  androidx.documentfile library): pick() → { uri, name } (ACTION_OPEN_DOCUMENT_TREE, persisted
+  read/write permission, older ones released), hasAccess({ uri }) → { ok }, list({ uri, sub })
+  → { files: [{ name, text }] } (*.json, sub "" = top, subfolder created; no text for
+  conflict copies), read({ uri, path }) → { text } (missing = no text), write({ uri, path,
+  text }). Null values do not reach JS (the key is left out): use `?? null`.
+  sync.js: a folder object { name, saved, allowed(ask), list(sub), read(path), write(path,
+  text) }, browserFolder(handle) / androidFolder({ androidUri, name }); meta "syncFolder"
+  holds the handle or { androidUri, name }. Android without access = state "error" (choose
+  the folder again).
 - Back button: MainActivity's OnBackPressedCallback calls webView.goBack() while the page has
   history (back-button.js then closes editors / running screen / dialogs, pages go back),
   otherwise Android's default (leave the app).
@@ -128,8 +138,8 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   Fixed UIDs (planId-entryId-day, completion id, planId-flexible-unitStart), floating local
   times, read-only. Users subscribe to it via a Nextcloud share link (Nextcloud Calendar,
   DAVx⁵ / ICSx⁵ → Etar, Google "From URL"). No CalDAV writing (would need network + passwords).
-- Next: Android (Capacitor) and Tauri need their own folder access (keep the folder
-  functions in sync.js small and replaceable).
+- Android: done (FolderPlugin, see Android app). Next: Tauri needs its own folder object in
+  sync.js (same functions as browserFolder / androidFolder).
 
 ## Features (version 1)
 - Create, edit, delete and duplicate different types of sessions

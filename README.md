@@ -9,10 +9,11 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > plan them in training plans and see them in a calendar. It can be installed as an offline
 > web app.
 > Four example sessions are included (Tabata, Tabata 3 sets, Wim Hof breathing, Push-ups & squats).
-> A sync folder keeps sessions and plans in step across devices (Chrome / Edge for now),
+> A sync folder keeps sessions and plans in step across devices (Chrome / Edge and the Android app),
 > and the plan can be shown in calendar programs (calendar file).
-> The Android app is set up (Capacitor) but has no extra phone features yet; the desktop app
-> is not built yet.
+> The Android app (Capacitor) keeps the screen on, vibrates, reads names aloud and can use a
+> sync folder; a timer that runs with the screen off is coming next. The desktop app is not
+> built yet.
 
 ## Home page
 
@@ -183,8 +184,11 @@ and choose the same folder there. The app itself sends nothing anywhere.
   them so you can check the item and delete the copy.
 - *Stop syncing* only makes the app forget the folder; the files stay.
 - Works in **Chrome and Edge** (Firefox and Safari cannot open folders). After restarting the
-  browser it may ask again: press *Allow and sync* in Settings. The Android and desktop apps
-  will get it too.
+  browser it may ask again: press *Allow and sync* in Settings.
+- Works in the **Android app** too: *Choose folder* opens Android's folder picker; pick (or
+  create) a folder and press *Use this folder* → *Allow*. The app can only use that one
+  folder, and it keeps the access after a restart. Point Syncthing (or the Nextcloud app)
+  at the same folder. The desktop app will get it later.
 - Settings (sounds, voice, theme) stay per device and are not synced.
 
 ## Calendar file (Google Calendar, Nextcloud, Etar)
@@ -291,10 +295,10 @@ In Android Studio press the green **▶ Run** button: the app starts on an emula
 
 The Android app keeps the screen on during a session, vibrates at each new interval, and the
 phone's back button works like in the browser (closes editors and the running screen, goes back
-a page). It reads interval names aloud with the phone's own voices. It has no internet
-permission: it cannot go online at all.
+a page). It reads interval names aloud with the phone's own voices and can use a sync
+folder (see "Sync folder"). It has no internet permission: it cannot go online at all.
 
-Not yet in the Android app: the sync folder and a timer that keeps
+Not yet in the Android app: a timer that keeps
 running with the screen off (coming next, as small Android plugins of the app itself).
 
 ## Project folders
