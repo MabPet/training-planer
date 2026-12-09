@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon while a session runs: a simple stopwatch (Android shows only its shape) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- top button -->
+    <path android:fillColor="#FFFFFF" android:pathData="M9,1h6v2h-6z" />
+    <!-- ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M12,5a8,8 0,1 1,0 16a8,8 0,1 1,0 -16z" />
+    <!-- hand -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M12,13l0,-4.5" />
+    <!-- side button -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M18.5,5.5l1.5,-1.5" />
+</vector>

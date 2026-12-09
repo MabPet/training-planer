@@ -36,17 +36,21 @@ public class PhonePlugin extends Plugin {
 
     @PluginMethod
     public void vibrate(PluginCall call) {
-        int ms = call.getInt("ms", 200);
+        vibrate(getContext(), call.getInt("ms", 200));
+        call.resolve();
+    }
+
+    // also used by TimerService (with the screen off)
+    static void vibrate(Context context, int ms) {
         Vibrator vibrator;
         if (Build.VERSION.SDK_INT >= 31) {
-            VibratorManager manager = (VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            VibratorManager manager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
             vibrator = manager.getDefaultVibrator();
         } else {
-            vibrator = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
         }
         if (vibrator != null && vibrator.hasVibrator()) {
             vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
         }
-        call.resolve();
     }
 }

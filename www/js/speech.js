@@ -50,6 +50,13 @@ function pickVoice() {
   );
 }
 
+// The voice that speak() uses (its voiceURI), or "" if there is none.
+// The Android app's timer service uses it with the screen off.
+export function chosenVoice() {
+  const voice = pickVoice();
+  return voice ? voice.voiceURI : "";
+}
+
 // Speak `text` now (stops whatever is being said). Returns false if no voice is available.
 export function speak(text) {
   const voice = pickVoice();

@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PhonePlugin.class);
         registerPlugin(SpeechPlugin.class);
         registerPlugin(FolderPlugin.class);
+        registerPlugin(TimerPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 
@@ -33,5 +34,12 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public void onDestroy() {
+        // the app is closed: a session that was open is gone, so remove its notification
+        if (isFinishing()) TimerService.stop();
+        super.onDestroy();
     }
 }

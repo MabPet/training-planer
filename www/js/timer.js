@@ -111,7 +111,8 @@ export class Timer {
   // All beeps from now until the next button step (or the end), with their exact times.
   // They are planned in advance so they play on time, even if the screen is not redrawn.
   // type: "tick" (last seconds), "change" (new step starts), "end" (session finished),
-  //       and with breathSound also "inhale" / "exhale" (with their length in seconds)
+  //       and with breathSound also "inhale" / "exhale" (with their length in seconds).
+  // "change" and "end" also tell which step starts (`index`; the end is steps.length).
   upcomingBeeps(now, countdownSeconds, breathSound = false) {
     if (!this.running) return [];
     const pos = this.positionAt(now);
@@ -122,11 +123,11 @@ export class Timer {
 
     for (let i = pos.index; i <= this.steps.length; i++) {
       if (i === this.steps.length) {
-        beeps.push({ at: stepStart, type: "end" });
+        beeps.push({ at: stepStart, type: "end", index: i });
         break;
       }
       const step = this.steps[i];
-      if (i > pos.index) beeps.push({ at: stepStart, type: "change" });
+      if (i > pos.index) beeps.push({ at: stepStart, type: "change", index: i });
       if (step.duration === null) break; // button step: we don't know when it ends
 
       // breathing sound: one "inhale" and one "exhale" sound per breath

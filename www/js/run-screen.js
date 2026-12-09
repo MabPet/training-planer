@@ -7,7 +7,7 @@ import { buildSteps } from "./steps.js";
 import { Timer } from "./timer.js";
 import { unlockAudio, beepNow, planBeeps, cancelBeeps } from "./sound.js";
 import { getSetting } from "./settings.js";
-import { speak, stopSpeaking } from "./speech.js";
+import { speak, stopSpeaking, chosenVoice } from "./speech.js";
 import { putCompletion, newId } from "./db.js";
 import { today } from "./dates.js";
 import { openOverlay, closeOverlay } from "./back-button.js";
@@ -85,6 +85,7 @@ async function close() {
   frameRequest = null;
   releaseWakeLock();
   timer = null;
+  updateNative();
   $("run-screen").hidden = true;
   $("home-screen").hidden = false;
   if (onCloseCallback) onCloseCallback();
@@ -92,10 +93,57 @@ async function close() {
 
 // ---------- Actions (these change the timer) ----------
 
+// countdown beeps in the last seconds (Settings page); 0 = no countdown beeps
+function countdownSeconds() {
+  return getSetting("countdown") ? getSetting("countdownSeconds") : 0;
+}
+
 function replanBeeps() {
-  // countdown beeps in the last seconds (Settings page); 0 = no countdown beeps
-  const countdown = getSetting("countdown") ? getSetting("countdownSeconds") : 0;
-  planBeeps(timer.upcomingBeeps(performance.now(), countdown, getSetting("breathSound")));
+  planBeeps(timer.upcomingBeeps(performance.now(), countdownSeconds(), getSetting("breathSound")));
+  updateNative();
+}
+
+// ---------- Android app: the timer with the screen off ----------
+//
+// While the running screen is open, the app's TimerService (TimerService.java) shows a
+// notification with the current interval. While the page cannot be seen (screen off,
+// another app), the service plays the beeps, vibrates and reads the names aloud, because
+// the page is not running then. Called after every change of the timer and when the page
+// is hidden or shown again.
+// When the page starts, no session is open (e.g. after Android closed the page)
+if (isAndroidApp) callNative("Timer", "stop").catch(() => {});
+
+function updateNative() {
+  if (!isAndroidApp) return;
+  const now = performance.now();
+  if (!timer || timer.isFinished(now)) {
+    callNative("Timer", "stop").catch(() => {});
+    return;
+  }
+  const pos = timer.positionAt(now);
+  const steps = timer.steps;
+  const step = steps[pos.index];
+  // the same beeps as the page plans (without the breathing sound)
+  const events = timer.upcomingBeeps(now, countdownSeconds()).map((beep) => {
+    const next = steps[beep.index];
+    return {
+      in: Math.max(0, Math.round(beep.at - now)),
+      type: beep.type,
+      name: next ? next.name : "",
+      duration: next ? next.duration : null,
+    };
+  });
+  callNative("Timer", "update", {
+    title: session.name,
+    name: step.name,
+    running: timer.running,
+    elapsed: pos.elapsed,
+    duration: step.duration,
+    events,
+    background: document.visibilityState === "hidden",
+    speak: getSetting("speakNames"),
+    voice: chosenVoice(),
+  }).catch(() => {});
 }
 
 function play() {
@@ -115,6 +163,7 @@ function pause() {
   timer.pause(performance.now());
   cancelBeeps();
   stopSpeaking();
+  updateNative();
   // keyboard users: move the focus from the (now hidden) Pause button to Play
   redraw();
   $("btn-play").focus();
@@ -132,6 +181,7 @@ function pressDone() {
 function jump(action) {
   timer[action]();
   if (timer.isFinished(performance.now())) run.endedEarly = true;
+  updateNative();
 }
 
 function restart() {
@@ -149,6 +199,7 @@ function restart() {
 function checkFinished() {
   if (!timer || run.handled || !timer.isFinished(performance.now())) return;
   run.handled = true;
+  updateNative(); // removes the notification
   if (run.endedEarly) showFinishMessage("ask");
   else saveCompletion();
 }
@@ -285,6 +336,8 @@ function showStepChange(index, announcement, spokenText) {
   const firstDraw = lastShownIndex === -1;
   lastShownIndex = index;
   $("run-announcer").textContent = announcement;
+  // while the page cannot be seen, the Android app's TimerService does this
+  if (document.visibilityState === "hidden") return;
   // also when skipping while paused, so you hear where you are
   if (getSetting("speakNames")) speak(spokenText);
   if (firstDraw || !timer.running) return;
@@ -320,8 +373,16 @@ function releaseWakeLock() {
 
 // When the app comes back to the foreground: the timer is already correct
 // (it uses timestamps), but the wake lock and the planned beeps must be renewed.
+// Android app: while the page is hidden, the TimerService plays the beeps instead.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || !timer) return;
+  if (!timer) return;
+  if (document.visibilityState === "hidden") {
+    if (isAndroidApp) cancelBeeps(); // the TimerService takes over
+    updateNative();
+    return;
+  }
+  // the TimerService already said the name of the interval that is on now
+  if (isAndroidApp) lastShownIndex = timer.positionAt(performance.now()).index;
   requestWakeLock();
   unlockAudio();
   replanBeeps();

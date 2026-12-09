@@ -11,9 +11,8 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > Four example sessions are included (Tabata, Tabata 3 sets, Wim Hof breathing, Push-ups & squats).
 > A sync folder keeps sessions and plans in step across devices (Chrome / Edge and the Android app),
 > and the plan can be shown in calendar programs (calendar file).
-> The Android app (Capacitor) keeps the screen on, vibrates, reads names aloud and can use a
-> sync folder; a timer that runs with the screen off is coming next. The desktop app is not
-> built yet.
+> The Android app (Capacitor) keeps the screen on, vibrates, reads names aloud, can use a
+> sync folder and keeps the timer going with the screen off. The desktop app is not built yet.
 
 ## Home page
 
@@ -298,8 +297,12 @@ phone's back button works like in the browser (closes editors and the running sc
 a page). It reads interval names aloud with the phone's own voices and can use a sync
 folder (see "Sync folder"). It has no internet permission: it cannot go online at all.
 
-Not yet in the Android app: a timer that keeps
-running with the screen off (coming next, as small Android plugins of the app itself).
+**Timer with the screen off:** while a session is open, the app shows a notification with
+the session, the current interval and its time (tap it to go back to the app). When the
+screen is off or another app is open, the beeps, the vibration and the spoken names still
+come on time. At the first session Android asks whether the app may show notifications; if
+you say no, the timer still works, but the notification stays hidden.
+A button interval (e.g. "10 push-ups") waits until you are back in the app and press Done.
 
 ## Project folders
 

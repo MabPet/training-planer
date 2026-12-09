@@ -43,7 +43,7 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   isAndroidApp + callNative(plugin, method, options) = window.Capacitor.nativePromise (the
   bridge injects it; nothing to import). Order: 1 screen on + vibration (done), 2 reading
   names aloud (TextToSpeech, done), 3 sync folder (Android folder picker / SAF, done), 4 timer with the
-  screen off (foreground service).
+  screen off (foreground service, done).
 - PhonePlugin "Phone": keepScreenOn({ on }) (FLAG_KEEP_SCREEN_ON, replaces navigator.wakeLock in
   the app) and vibrate({ ms }) (replaces navigator.vibrate). run-screen.js uses them when
   isAndroidApp. Manifest: VIBRATE permission; INTERNET removed (the app never goes online;
@@ -64,6 +64,20 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   text) }, browserFolder(handle) / androidFolder({ androidUri, name }); meta "syncFolder"
   holds the handle or { androidUri, name }. Android without access = state "error" (choose
   the folder again).
+- Timer with the screen off: TimerPlugin "Timer" update(data) / stop() → TimerService
+  (foreground service, type mediaPlayback, stopWithTask; permissions FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS (asked once at the first session,
+  SharedPreferences "timer"), WAKE_LOCK). run-screen.js updateNative() sends after every timer
+  change and on visibilitychange: { title, name, running, elapsed, duration, events: [{ in ms,
+  type tick|change|end, name, duration }] (= timer.upcomingBeeps without breathing; change /
+  end carry `index`), background (page hidden), speak, voice (speech.js chosenVoice()) }.
+  Page visible: the page beeps / vibrates / speaks; hidden: the page cancels its beeps and
+  the service does it (same tones as sound.js, AudioTrack; PhonePlugin.vibrate; own
+  TextToSpeech). No breathing sound in the background. The notification (channel "session",
+  low importance, drawable/ic_notification) shows the interval with Android's chronometer
+  (counts down, or up for button steps), "Paused · name", tap = open the app. Partial wake
+  lock only while running (max 6 h). Stopped on close / finish / page start / MainActivity
+  finishing. Coming back: lastShownIndex is set so the name is not spoken twice.
 - Back button: MainActivity's OnBackPressedCallback calls webView.goBack() while the page has
   history (back-button.js then closes editors / running screen / dialogs, pages go back),
   otherwise Android's default (leave the app).
