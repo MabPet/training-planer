@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Training Planer icon: a stopwatch and a whistle (same shapes as www/icons/icon.svg).
+     Adaptive icon foreground: 108 x 108 dp; only the middle circle (66 dp) is always visible,
+     so the drawing is shrunk to 55%. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group android:scaleX="0.55" android:scaleY="0.55"
+        android:translateX="109.700" android:translateY="109.150">
+      <group android:scaleX="1.014479" android:scaleY="1.014479"
+          android:translateX="-22.61678" android:translateY="-13.128359">
+        <path android:pathData="m 59.991507,273.56401 a 152.83035,152.83035 0 1 0 305.660693,0 152.83035,152.83035 0 1 0 -305.660693,0 z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="34.7263"
+            android:strokeLineCap="round" />
+        <path android:pathData="m 161.01496,53.38471 h 103.6138"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="34.7263"
+            android:strokeLineCap="round" />
+        <path android:pathData="M 212.82185,55.975055 V 120.73367"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="34.7263"
+            android:strokeLineCap="round" />
+        <path android:pathData="m 346.22461,140.16126 29.78897,-29.78897"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="30.0962"
+            android:strokeLineCap="round" />
+        <path android:pathData="M 212.82185,273.56401 V 175.13092"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="30.0962"
+            android:strokeLineCap="round" />
+        <path android:pathData="m 332.60242,299.03179 h 154.42509 a 15.139713,15.139713 0 0 1 15.13972,15.13971 v 42.39119 a 15.139713,15.139713 0 0 1 -15.13972,15.13972 h -60.55887 a 96.894167,96.894167 0 1 1 -93.86622,-72.67062 z"
+            android:fillColor="#0B6BCB"
+            android:strokeColor="#0B6BCB"
+            android:strokeWidth="48.7113"
+            android:strokeLineJoin="round" />
+        <path android:pathData="m 332.60242,299.03179 h 154.42509 a 15.139713,15.139713 0 0 1 15.13972,15.13971 v 42.39119 a 15.139713,15.139713 0 0 1 -15.13972,15.13972 h -60.55887 a 96.894167,96.894167 0 1 1 -93.86622,-72.67062 z"
+            android:fillColor="#FFFFFF" />
+        <path android:pathData="m 374.99362,292.9759 h 36.33532 v 30.27943 h -36.33532 z"
+            android:fillColor="#0B6BCB" />
+        <path android:pathData="m 293.23916,405.00977 a 30.279435,30.279435 0 1 0 60.55887,0 30.279435,30.279435 0 1 0 -60.55887,0 z"
+            android:fillColor="#0B6BCB" />
+      </group>
+    </group>
+</vector>

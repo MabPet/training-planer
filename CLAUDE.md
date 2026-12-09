@@ -28,11 +28,16 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
 - Build from the command line with Android Studio's Java:
   JAVA_HOME = C:\Program Files\Android\Android Studio\jbr and ANDROID_HOME = %LOCALAPPDATA%\Android\Sdk
   (or android/local.properties, which Android Studio writes; not in git), then
-  android\gradlew.bat assembleDebug.
+  android\gradlew.bat assembleDebug (after deleting or renaming Android resources: clean assembleDebug,
+  otherwise the build still looks for the old ones).
 - In the app the page runs at https://localhost: app.js skips the service worker when
   window.Capacitor.isNativePlatform() (the bridge injects window.Capacitor; www/ does not
   import @capacitor/core, so the web app keeps having no build step).
-- Next: own app icon (the template icon is still used), then plugins.
+- Icon: adaptive icon = @color/ic_launcher_background (#0B6BCB) + the vector
+  @drawable/ic_launcher_foreground (no PNG mipmaps needed, minSdk 26). Start screen:
+  drawable/splash.xml (blue + icon) and, for Android 12+, windowSplashScreenBackground /
+  windowSplashScreenAnimatedIcon in styles.xml. The Capacitor logo images were removed.
+- Next: plugins (ask first).
 
 ## Technical rules
 - Plain HTML, CSS and JavaScript (ES modules). No frameworks, no build step.
@@ -57,8 +62,15 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   loaded (performance entries, sent by app.js). So new files need no list update.
   404s are skipped (a misread reference must not block updates); the start page must exist.
 - Registered only for http(s) pages (not needed in the Capacitor / Tauri apps).
-- Icons: www/icons (blue square with the white stopwatch of the Sessions tile; drawn once with
-  a Python/Pillow script, not part of the project).
+- Icons (decided 2026-12-09, drawn by the user in Inkscape): a white stopwatch with a whistle
+  in front (separated by a blue gap) on blue #0B6BCB. Source: www/icons/icon.svg (512 grid,
+  rounded square rx 96, Inkscape data removed; also the browser tab icon). The PNGs
+  (icon-192, icon-512, icon-maskable-512 = full-bleed square, drawing shrunk to 72 % around
+  (266, 267)) were rendered with headless Chrome at 1024 px and scaled down with Pillow
+  (helper script not part of the project). Android uses the same paths as a vector:
+  android/app/src/main/res/drawable/ic_launcher_foreground.xml (drawing shrunk to 55 % so it
+  stays inside the 66 dp safe circle of the 108 dp adaptive icon). If the icon changes,
+  change both.
 
 ## Storage and sync
 - IndexedDB is the main storage. The app always works without a sync folder.

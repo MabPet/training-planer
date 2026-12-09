@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Training Planer icon: a stopwatch and a whistle. The Android icon
+       (android/app/src/main/res/drawable/ic_launcher_foreground.xml) has the same shapes. -->
+  <rect width="512" height="512" rx="96" fill="#0B6BCB"/>
+  <g transform="matrix(1.014479,0,0,1.014479,-22.61678,-13.128359)">
+      <path d="m 59.991507,273.56401 a 152.83035,152.83035 0 1 0 305.660693,0 152.83035,152.83035 0 1 0 -305.660693,0 z" fill="none" stroke="#ffffff" stroke-width="34.7263" stroke-linecap="round"/>
+      <path d="m 161.01496,53.38471 h 103.6138" fill="none" stroke="#ffffff" stroke-width="34.7263" stroke-linecap="round"/>
+      <path d="M 212.82185,55.975055 V 120.73367" fill="none" stroke="#ffffff" stroke-width="34.7263" stroke-linecap="round"/>
+      <path d="m 346.22461,140.16126 29.78897,-29.78897" fill="none" stroke="#ffffff" stroke-width="30.0962" stroke-linecap="round"/>
+      <path d="M 212.82185,273.56401 V 175.13092" fill="none" stroke="#ffffff" stroke-width="30.0962" stroke-linecap="round"/>
+      <path d="m 332.60242,299.03179 h 154.42509 a 15.139713,15.139713 0 0 1 15.13972,15.13971 v 42.39119 a 15.139713,15.139713 0 0 1 -15.13972,15.13972 h -60.55887 a 96.894167,96.894167 0 1 1 -93.86622,-72.67062 z" fill="#0b6bcb" stroke="#0b6bcb" stroke-width="48.7113" stroke-linejoin="round"/>
+      <path d="m 332.60242,299.03179 h 154.42509 a 15.139713,15.139713 0 0 1 15.13972,15.13971 v 42.39119 a 15.139713,15.139713 0 0 1 -15.13972,15.13972 h -60.55887 a 96.894167,96.894167 0 1 1 -93.86622,-72.67062 z" fill="#ffffff"/>
+      <path d="m 374.99362,292.9759 h 36.33532 v 30.27943 h -36.33532 z" fill="#0b6bcb"/>
+      <path d="m 293.23916,405.00977 a 30.279435,30.279435 0 1 0 60.55887,0 30.279435,30.279435 0 1 0 -60.55887,0 z" fill="#0b6bcb"/>
+    </g>
+</svg>

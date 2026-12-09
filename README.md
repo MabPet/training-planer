@@ -298,7 +298,7 @@ running with the screen off (these need small Capacitor plugins, coming next).
 | `www/`        | The whole app (HTML, CSS, JavaScript)                |
 | `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete), `sync.js` is the sync folder, `ics.js` makes the calendar file |
 | `www/css/`    | Styles, light and dark theme                         |
-| `www/icons/`  | App icons (192 and 512 pixels, and a "maskable" one for Android) |
+| `www/icons/`  | App icon (a stopwatch and a whistle): `icon.svg` is the original, the PNGs (192 and 512 pixels, and a "maskable" one for Android) are made from it |
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |
 
 `.github/workflows/pages.yml` publishes the web app on GitHub Pages.
