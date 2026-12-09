@@ -37,5 +37,6 @@
 
     <!-- Permissions -->
 
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- no INTERNET permission: the app never uses the network -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

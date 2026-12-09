@@ -12,6 +12,7 @@ import { putCompletion, newId } from "./db.js";
 import { today } from "./dates.js";
 import { openOverlay, closeOverlay } from "./back-button.js";
 import { confirmDialog } from "./dialog.js";
+import { isAndroidApp, callNative } from "./native.js";
 
 const HOLD_TO_END_MS = 1000; // how long the ▶▶| button must be held to end the session
 
@@ -293,12 +294,17 @@ function showStepChange(index, announcement, spokenText) {
   void screen.offsetWidth; // restart the CSS animation
   screen.classList.add("flash");
   setTimeout(() => screen.classList.remove("flash"), 600);
-  if (navigator.vibrate) navigator.vibrate(200);
+  if (isAndroidApp) callNative("Phone", "vibrate", { ms: 200 }).catch(() => {});
+  else if (navigator.vibrate) navigator.vibrate(200);
 }
 
 // ---------- Keep the screen awake ----------
 
 async function requestWakeLock() {
+  if (isAndroidApp) {
+    callNative("Phone", "keepScreenOn", { on: true }).catch(() => {});
+    return;
+  }
   try {
     if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
   } catch {
@@ -307,6 +313,7 @@ async function requestWakeLock() {
 }
 
 function releaseWakeLock() {
+  if (isAndroidApp) callNative("Phone", "keepScreenOn", { on: false }).catch(() => {});
   if (wakeLock) wakeLock.release();
   wakeLock = null;
 }

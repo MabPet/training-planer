@@ -37,7 +37,24 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   @drawable/ic_launcher_foreground (no PNG mipmaps needed, minSdk 26). Start screen:
   drawable/splash.xml (blue + icon) and, for Android 12+, windowSplashScreenBackground /
   windowSplashScreenAnimatedIcon in styles.xml. The Capacitor logo images were removed.
-- Next: plugins (ask first).
+- Native features (decided 2026-12-09): own small Capacitor plugins in Java
+  (android/app/src/main/java/io/github/mabpet/trainingplaner/*Plugin.java, registered in
+  MainActivity before super.onCreate), no third-party plugins. www/js/native.js:
+  isAndroidApp + callNative(plugin, method, options) = window.Capacitor.nativePromise (the
+  bridge injects it; nothing to import). Order: 1 screen on + vibration (done), 2 reading
+  names aloud (TextToSpeech), 3 sync folder (Android folder picker / SAF), 4 timer with the
+  screen off (foreground service).
+- PhonePlugin "Phone": keepScreenOn({ on }) (FLAG_KEEP_SCREEN_ON, replaces navigator.wakeLock in
+  the app) and vibrate({ ms }) (replaces navigator.vibrate). run-screen.js uses them when
+  isAndroidApp. Manifest: VIBRATE permission; INTERNET removed (the app never goes online;
+  Capacitor's local files work without it).
+- Back button: MainActivity's OnBackPressedCallback calls webView.goBack() while the page has
+  history (back-button.js then closes editors / running screen / dialogs, pages go back),
+  otherwise Android's default (leave the app).
+- Testing: the emulators "Medium_Phone_API_37.0" (mine, started with -no-window) and the
+  user's own "Medium_Tablet" may run at the same time: always use adb -s <serial>
+  (adb -s X emu avd name shows which is which). Screenshots with adb exec-out screencap -p
+  through the Bash tool (PowerShell breaks binary output).
 
 ## Technical rules
 - Plain HTML, CSS and JavaScript (ES modules). No frameworks, no build step.
