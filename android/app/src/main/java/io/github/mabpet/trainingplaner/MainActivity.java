@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // our own small plugins (see www/js/native.js)
         registerPlugin(PhonePlugin.class);
+        registerPlugin(SpeechPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

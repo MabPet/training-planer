@@ -42,12 +42,18 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   MainActivity before super.onCreate), no third-party plugins. www/js/native.js:
   isAndroidApp + callNative(plugin, method, options) = window.Capacitor.nativePromise (the
   bridge injects it; nothing to import). Order: 1 screen on + vibration (done), 2 reading
-  names aloud (TextToSpeech), 3 sync folder (Android folder picker / SAF), 4 timer with the
+  names aloud (TextToSpeech, done), 3 sync folder (Android folder picker / SAF), 4 timer with the
   screen off (foreground service).
 - PhonePlugin "Phone": keepScreenOn({ on }) (FLAG_KEEP_SCREEN_ON, replaces navigator.wakeLock in
   the app) and vibrate({ ms }) (replaces navigator.vibrate). run-screen.js uses them when
   isAndroidApp. Manifest: VIBRATE permission; INTERNET removed (the app never goes online;
   Capacitor's local files work without it).
+- SpeechPlugin "Speech": getVoices() → { voices: [{ voiceURI (= Android voice name), name,
+  lang, default }] }, speak({ text, voice }) → { spoken }, stop(). Android TextToSpeech; only
+  voices without network and installed (no KEY_FEATURE_NOT_INSTALLED); the voice is always
+  set. Calls before the engine is ready wait (keepAlive). speech.js uses it when isAndroidApp
+  (loads the voices once, onVoicesChanged fires then). Manifest: <queries> TTS_SERVICE
+  (Android 11+ package visibility).
 - Back button: MainActivity's OnBackPressedCallback calls webView.goBack() while the page has
   history (back-button.js then closes editors / running screen / dialogs, pages go back),
   otherwise Android's default (leave the app).
@@ -255,8 +261,8 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   only voices installed on the device (localService), never online voices; the voice is
   always set explicitly. Spoken: the interval name at each change (also when skipping while
   paused) and "Finished". Stops on pause and close.
-  Android WebView has no speech synthesis: needs a TTS plugin later (ask first, it is a
-  dependency). Linux often has no voices.
+  Android app: the own SpeechPlugin (the WebView has no speech synthesis). Linux often has
+  no voices.
 - Controls while running: only Pause.
 - Controls while paused (works like a video player):
   - Play: continue where it was paused

@@ -35,6 +35,13 @@
         </provider>
     </application>
 
+    <!-- Android 11+: the app may look for the phone's text-to-speech engine (SpeechPlugin) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <!-- no INTERNET permission: the app never uses the network -->

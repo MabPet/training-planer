@@ -119,7 +119,8 @@ The bar at the bottom shows the length of the session, or what is wrong.
 - **Read interval names aloud**: switch it on on the **Settings** page (⚙ button at the top,
   next to the theme button). You can choose a voice and test it. Only voices installed on
   your device are used, never online voices, so nothing leaves your device.
-  Not yet in the Android app; on Linux you may have to install voices first.
+  In the Android app the phone's own text-to-speech voices are used (also only offline ones);
+  on Linux you may have to install voices first.
 - The screen stays on while the timer screen is open (in browsers that support it).
 
 ## Run it on your computer
@@ -290,9 +291,10 @@ In Android Studio press the green **▶ Run** button: the app starts on an emula
 
 The Android app keeps the screen on during a session, vibrates at each new interval, and the
 phone's back button works like in the browser (closes editors and the running screen, goes back
-a page). It has no internet permission: it cannot go online at all.
+a page). It reads interval names aloud with the phone's own voices. It has no internet
+permission: it cannot go online at all.
 
-Not yet in the Android app: the sync folder, reading names aloud and a timer that keeps
+Not yet in the Android app: the sync folder and a timer that keeps
 running with the screen off (coming next, as small Android plugins of the app itself).
 
 ## Project folders
