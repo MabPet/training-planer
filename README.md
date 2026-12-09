@@ -12,7 +12,8 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > A sync folder keeps sessions and plans in step across devices (Chrome / Edge and the Android app),
 > and the plan can be shown in calendar programs (calendar file).
 > The Android app (Capacitor) keeps the screen on, vibrates, reads names aloud, can use a
-> sync folder and keeps the timer going with the screen off. The desktop app is not built yet.
+> sync folder and keeps the timer going with the screen off. The desktop app (Tauri) has a
+> first version: a window with the app (desktop features follow).
 
 ## Home page
 
@@ -304,6 +305,37 @@ come on time. At the first session Android asks whether the app may show notific
 you say no, the timer still works, but the notification stays hidden.
 A button interval (e.g. "10 push-ups") waits until you are back in the app and press Done.
 
+## Desktop app (Tauri)
+
+The desktop app (Windows, later macOS and Linux) is the same app from `www/` in its own
+window, made with [Tauri 2](https://tauri.app) (free and open source, MIT / Apache-2.0). It
+uses the browser engine that is already on the computer (on Windows: WebView2 from Edge), so
+it stays small. The files are built into the program; it loads nothing from the internet (its
+security rule, the "CSP" in `src-tauri/tauri.conf.json`, does not even allow it).
+
+One-time setup: install **Rust** (https://rustup.rs, on Windows with the "Desktop development
+with C++" build tools of Visual Studio) and **Node.js**, then in the project folder:
+
+```powershell
+npm install
+```
+
+Start the desktop app while working on it (the first start compiles for a few minutes):
+
+```powershell
+npm run desktop
+```
+
+Make the finished program and its installers (in `src-tauri/target/release/bundle/`):
+
+```powershell
+npm run desktop:build
+```
+
+On **Windows** the browser engine (WebView2) already brings the sync folder, reading names
+aloud (with the Windows voices) and keeping the screen awake, like Chrome and Edge. On macOS
+and Linux the engines cannot do all of this; that comes later as small Rust commands of the app.
+
 ## Project folders
 
 | Folder        | What is inside                                       |
@@ -317,7 +349,9 @@ A button interval (e.g. "10 push-ups") waits until you are back in the app and p
 `.github/workflows/pages.yml` publishes the web app on GitHub Pages.
 
 `android/` is the Android project (made by Capacitor, only packaging); `package.json` and
-`capacitor.config.json` belong to it. Later: `src-tauri/` (desktop app), also only packaging.
+`capacitor.config.json` belong to it. `src-tauri/` is the desktop app (Tauri, only packaging:
+`tauri.conf.json` = window and settings, `src/lib.rs` = the small Rust program, `icons/` = made
+from `www/icons/icon.svg` with `npx tauri icon`).
 
 ## License
 

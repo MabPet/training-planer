@@ -306,6 +306,8 @@ async function setupOffline() {
   if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
   // the Android app (Capacitor) also uses an https address, but has its files built in
   if (window.Capacitor && window.Capacitor.isNativePlatform()) return;
+  // the same for the desktop app (Tauri, http://tauri.localhost on Windows)
+  if (window.__TAURI_INTERNALS__) return;
   try {
     await navigator.serviceWorker.register("sw.js");
     const registration = await navigator.serviceWorker.ready;

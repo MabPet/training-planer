@@ -11,7 +11,7 @@ repository (branch main); .gitignore excludes OS/editor files and later build ou
 One shared web codebase in `www/`, packaged three ways:
 1. Offline web app (PWA) for any browser, hosted on GitHub Pages
 2. Android app with Capacitor (must be accepted by F-Droid)
-3. Desktop app with Tauri (Windows, macOS, Linux)
+3. Desktop app with Tauri (Windows, macOS, Linux), see "Desktop app (Tauri)"
 All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold packaging.
 
 ## Android app (Capacitor)
@@ -85,6 +85,27 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   user's own "Medium_Tablet" may run at the same time: always use adb -s <serial>
   (adb -s X emu avd name shows which is which). Screenshots with adb exec-out screencap -p
   through the Bash tool (PowerShell breaks binary output).
+
+## Desktop app (Tauri)
+- Tauri 2 (MIT / Apache-2.0), approved by the user (2026-12-09): @tauri-apps/cli 2.13.0 (exact,
+  dev dependency) and the Rust crates tauri 2.13 + tauri-build 2.8 only (src-tauri/Cargo.toml;
+  the template's serde / serde_json / log / tauri-plugin-log were removed). No Tauri plugins;
+  desktop features become own small Rust commands in src-tauri/src/lib.rs (ask first).
+- tauri.conf.json: identifier io.github.mabpet.trainingplaner, frontendDist ../www (no build
+  commands), window 1000x800 (min 360x480), strict CSP (default-src 'self', no network;
+  connect-src only ipc). Icons: src-tauri/icons (32, 128, 128@2x, icns, ico) made with
+  `npx tauri icon www/icons/icon.svg -o <temp>` (only these five copied).
+- npm run desktop (= tauri dev, serves www/ directly) and npm run desktop:build (installers in
+  src-tauri/target/release/bundle). Cargo.lock is committed; target/ and gen/schemas are not.
+- The page runs at http://tauri.localhost (Windows): app.js skips the service worker when
+  window.__TAURI_INTERNALS__ exists.
+- Windows (WebView2, Chromium): showDirectoryPicker, speechSynthesis with the Windows voices
+  (localService) and navigator.wakeLock all work, so sync.js / speech.js / run-screen.js need
+  nothing extra there. macOS (WKWebView) and Linux (WebKitGTK) lack them: later own commands
+  (sync folder object in sync.js like androidFolder).
+- Testing: start target/debug/training-planer.exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
+  --remote-debugging-port=9333 and use the Chrome DevTools protocol (http://127.0.0.1:9333/json)
+  to read / screenshot the page; close the window afterwards (Stop-Process training-planer).
 
 ## Technical rules
 - Plain HTML, CSS and JavaScript (ES modules). No frameworks, no build step.
