@@ -304,6 +304,8 @@ startSync();
 // apps have their files on the device anyway.
 async function setupOffline() {
   if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+  // the Android app (Capacitor) also uses an https address, but has its files built in
+  if (window.Capacitor && window.Capacitor.isNativePlatform()) return;
   try {
     await navigator.serviceWorker.register("sw.js");
     const registration = await navigator.serviceWorker.ready;

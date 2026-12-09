@@ -11,7 +11,8 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > Four example sessions are included (Tabata, Tabata 3 sets, Wim Hof breathing, Push-ups & squats).
 > A sync folder keeps sessions and plans in step across devices (Chrome / Edge for now),
 > and the plan can be shown in calendar programs (calendar file).
-> The Android and desktop apps are not built yet.
+> The Android app is set up (Capacitor) but has no extra phone features yet; the desktop app
+> is not built yet.
 
 ## Home page
 
@@ -261,6 +262,35 @@ Loops can be inside loops. For example 3 Tabata sets with a 2 minute rest in bet
 The timer then shows both loops, outer first: "Set 2 / 3 › Round 5 / 8".
 Without names: "Round 2 / 3 › 5 / 8".
 
+## Android app (Capacitor)
+
+The Android app is the same app from `www/`, wrapped in a small Android app by
+[Capacitor](https://capacitorjs.com) (free and open source, MIT). The files are built into the
+app, so it works offline without a server. It uses no Google services, so it can go to F-Droid.
+
+One-time setup: install **Android Studio** and **Node.js**, then in the project folder:
+
+```powershell
+npm install
+```
+
+After every change in `www/`, copy the files into the Android project and open it:
+
+```powershell
+npm run sync
+```
+
+```powershell
+npm run open
+```
+
+In Android Studio press the green **▶ Run** button: the app starts on an emulator
+(*Device Manager → Create device* once) or on your phone (*Settings → About phone →* tap
+*Build number* 7 times, then *Developer options → USB debugging* on, and connect it by USB).
+
+Not yet in the Android app: the sync folder, reading names aloud and a timer that keeps
+running with the screen off (these need small Capacitor plugins, coming next).
+
 ## Project folders
 
 | Folder        | What is inside                                       |
@@ -273,7 +303,8 @@ Without names: "Round 2 / 3 › 5 / 8".
 
 `.github/workflows/pages.yml` publishes the web app on GitHub Pages.
 
-Later: `android/` (Capacitor) and `src-tauri/` (desktop app) only for packaging.
+`android/` is the Android project (made by Capacitor, only packaging); `package.json` and
+`capacitor.config.json` belong to it. Later: `src-tauri/` (desktop app), also only packaging.
 
 ## License
 
