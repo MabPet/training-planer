@@ -1,16 +1,17 @@
-# Builds the desktop app (Tauri) for macOS and Linux and runs its tests there.
+# Builds the desktop app (Tauri) for Windows, macOS and Linux and runs its tests there.
 #
-# Runs on GitHub's servers (a Mac and a Linux computer) when something in the app changes
-# on the main branch, and can be started by hand: Actions tab -> "Desktop app (macOS, Linux)"
-# -> Run workflow. Windows is built on your own computer (npm run desktop:build).
+# Runs on GitHub's servers (a Windows, a Mac and a Linux computer) when something in the app
+# changes on the main branch, and can be started by hand: Actions tab -> "Desktop app"
+# -> Run workflow.
 #
 # The finished programs are on the run's page under "Artifacts" (kept for 14 days):
-#   training-planer-macos  the .dmg (Apple Silicon Macs, M1 and newer)
-#   training-planer-linux  the .AppImage (runs on most Linux systems) and the .deb (Debian, Ubuntu)
-# They are not signed with a paid Apple / Linux key, see the README ("Desktop app") on how
-# to open them.
+#   training-planer-windows  the installer (…_x64-setup.exe)
+#   training-planer-macos    the .dmg (Apple Silicon Macs, M1 and newer)
+#   training-planer-linux    the .AppImage (runs on most Linux systems) and the .deb (Debian, Ubuntu)
+# They are not signed with a paid key (Microsoft / Apple), see the README ("Desktop app") on
+# how to open them.
 
-name: Desktop app (macOS, Linux)
+name: Desktop app
 
 on:
   push:
@@ -35,9 +36,13 @@ concurrency:
 jobs:
   build:
     strategy:
-      fail-fast: false # a problem on one system does not stop the other one
+      fail-fast: false # a problem on one system does not stop the others
       matrix:
         include:
+          - system: windows
+            runner: windows-latest
+            bundles: nsis
+            files: src-tauri/target/release/bundle/nsis/*.exe
           - system: macos
             runner: macos-latest
             bundles: app,dmg

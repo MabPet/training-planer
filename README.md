@@ -349,14 +349,21 @@ system, so the app needs no extra libraries:
 
 The Rust parts have tests: in `src-tauri`, run `cargo test`.
 
-### macOS and Linux versions (built by GitHub)
+### Downloading the desktop app (built by GitHub)
 
-You cannot build the Mac version on Windows, so GitHub does it: the workflow
-`.github/workflows/desktop.yml` runs on a Mac and on a Linux computer at GitHub every time the
-app changes on `main` (or by hand: **Actions** tab → *Desktop app (macOS, Linux)* → *Run
-workflow*). It runs the Rust tests, asks the system for its voices (so the voice list is
-checked with the real `say` / espeak), builds the app and keeps the files for 14 days: open the
-run and download them under **Artifacts** (a .zip with the app inside).
+GitHub builds the desktop app for all three systems (you cannot build the Mac version on
+Windows): the workflow `.github/workflows/desktop.yml` runs on a Windows, a Mac and a Linux
+computer at GitHub every time the app changes on `main` (or by hand: **Actions** tab →
+*Desktop app* → *Run workflow*). It runs the Rust tests, asks the system for its voices (so the
+voice list is checked with the real `say` / espeak), builds the app and keeps the files for
+14 days: open the run and download them under **Artifacts** (a .zip with the app inside).
+
+- **Windows** (`training-planer-windows`): unzip it and start `Training Planer_…_x64-setup.exe`.
+  The app is not signed with a paid certificate, so Windows warns "Windows protected your PC"
+  the first time: click *More info* → *Run anyway*. Some virus scanners also warn about new,
+  unsigned programs.
+- GitHub's Macs are sometimes all busy: then the Mac job waits and may be cancelled ("not
+  acquired by Runner"). Open the run and press *Re-run jobs* → *Re-run failed jobs* later.
 
 - **macOS** (`training-planer-macos`, Apple Silicon Macs = M1 and newer): open the .dmg and
   drag *Training Planer* into *Applications*. The app is not signed with a paid Apple
@@ -365,7 +372,8 @@ run and download them under **Artifacts** (a .zip with the app inside).
   it normally (or: right-click the app → *Open* → *Open*).
 - **Linux** (`training-planer-linux`): the `.AppImage` runs on most systems (right-click →
   Properties → allow running as a program, or `chmod +x` it); the `.deb` installs on Debian
-  and Ubuntu.
+  and Ubuntu (`sudo apt install ./training-planer_*.deb`). The AppImage is big (about 80 MB)
+  because it carries its own browser engine; the .deb uses the system's and is small.
 
 What to try there: *Settings → Choose folder* (the system's folder dialog opens, files appear
 in the folder), *Read interval names aloud → Test the voice* (you hear a voice), and start a
