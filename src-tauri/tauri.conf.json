@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Training Planer",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "io.github.mabpet.trainingplaner",
   "build": {
     "frontendDist": "../www"

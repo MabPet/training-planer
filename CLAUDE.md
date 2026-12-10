@@ -118,13 +118,16 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   - Tested: cargo test (parsers, files, path checks) on Windows and Linux (Docker
     rust:1-bookworm); the JS side on Windows with testDesktopCommands. Not tried on a real
     Mac / Linux desktop yet.
-- .github/workflows/desktop.yml "Desktop app" (official actions only): on push to main
-  (src-tauri/, www/, package*.json) or by hand, on windows-latest (bundles nsis = …-setup.exe),
+- .github/workflows/desktop.yml "Desktop app" (official actions + the gh CLI of the runners):
+  only on a published GitHub release (decided 2026-12-10) or by hand, on windows-latest (bundles nsis = …-setup.exe),
   macos-latest (Apple Silicon, bundles app,dmg; GitHub's arm64 Macs are often busy: the job
   may be cancelled, re-run failed jobs) and ubuntu-22.04
   (appimage,deb; apt libwebkit2gtk-4.1-dev … + espeak-ng): cargo test, then the ignored test
   finds_installed_voices (real say / espeak-ng, must find voices on Unix), npx tauri build,
-  artifacts training-planer-windows / -macos / -linux (14 days). macOS: ad-hoc signed
+  artifacts training-planer-windows / -macos / -linux (14 days); for a release also
+  `gh release upload <tag> --clobber` (permissions contents: write). The release tag must be
+  "v" + package.json version (checked first). tauri.conf.json "version": "../package.json"
+  (the one place for the desktop version; Cargo.toml's 0.1.0 is not used for it). macOS: ad-hoc signed
   (bundle.macOS.signingIdentity "-"), users run xattr -cr on the app once.
 - Testing: start target/debug/training-planer.exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
   --remote-debugging-port=9333 and use the Chrome DevTools protocol (http://127.0.0.1:9333/json)
@@ -395,3 +398,5 @@ Everything here should be possible to implement after the implementation of **ve
 I am a beginner (some Python, C#, HTML, CSS). Work in small steps.
 After each step, explain in simple words what you changed and how I can test it.
 Keep the README up to date.
+Commit messages and pull requests: no "Co-Authored-By: Claude" line and no "Generated with
+Claude Code" line (the user does not want Claude listed as a contributor).

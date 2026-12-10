@@ -1,34 +1,31 @@
 # Builds the desktop app (Tauri) for Windows, macOS and Linux and runs its tests there.
 #
-# Runs on GitHub's servers (a Windows, a Mac and a Linux computer) when something in the app
-# changes on the main branch, and can be started by hand: Actions tab -> "Desktop app"
-# -> Run workflow.
+# Runs on GitHub's servers (a Windows, a Mac and a Linux computer):
+#   - when a release is published on GitHub (Releases -> Draft a new release, tag e.g. v0.2.0):
+#     the finished programs are added to that release, where everyone can download them.
+#     The tag must match the version in package.json (v0.2.0 = "0.2.0"), see the README.
+#   - by hand, for testing: Actions tab -> "Desktop app" -> Run workflow. The programs are
+#     then only on the run's page under "Artifacts" (kept for 14 days).
 #
-# The finished programs are on the run's page under "Artifacts" (kept for 14 days):
-#   training-planer-windows  the installer (…_x64-setup.exe)
-#   training-planer-macos    the .dmg (Apple Silicon Macs, M1 and newer)
-#   training-planer-linux    the .AppImage (runs on most Linux systems) and the .deb (Debian, Ubuntu)
+# The finished programs:
+#   Windows  the installer (…_x64-setup.exe)
+#   macOS    the .dmg (Apple Silicon Macs, M1 and newer)
+#   Linux    the .AppImage (runs on most Linux systems) and the .deb (Debian, Ubuntu)
 # They are not signed with a paid key (Microsoft / Apple), see the README ("Desktop app") on
 # how to open them.
 
 name: Desktop app
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src-tauri/**"
-      - "www/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/desktop.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
-# only reading the code; nothing is published
+# reading the code, and adding the programs to the release; nothing else
 permissions:
-  contents: read
+  contents: write
 
-# if two pushes come quickly after each other, only the newest is built
+# if it is started twice for the same release, only the newest run continues
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
@@ -54,9 +51,21 @@ jobs:
               src-tauri/target/release/bundle/appimage/*.AppImage
               src-tauri/target/release/bundle/deb/*.deb
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash # the same commands on all three systems (Windows: Git Bash)
     steps:
       - name: Get the code
         uses: actions/checkout@v7
+
+      - name: Check that the release tag matches the version in package.json
+        if: github.event_name == 'release'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The release tag is $GITHUB_REF_NAME, but package.json says $version. Use the tag v$version (or change the version in package.json first)."
+            exit 1
+          fi
 
       - name: Install the Linux libraries Tauri needs (and espeak-ng for the voice test)
         if: matrix.system == 'linux'
@@ -87,10 +96,18 @@ jobs:
       - name: Build the app
         run: npx tauri build --bundles ${{ matrix.bundles }}
 
-      - name: Upload the finished app
+      - name: Keep the finished app on the run's page
         uses: actions/upload-artifact@v7
         with:
           name: training-planer-${{ matrix.system }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
+
+      - name: Add the finished app to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES: ${{ matrix.files }}
+        # ($FILES is not in quotes, so the shell turns the patterns into the file names)
+        run: gh release upload "$GITHUB_REF_NAME" $FILES --clobber

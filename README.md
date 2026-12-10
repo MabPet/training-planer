@@ -349,28 +349,42 @@ system, so the app needs no extra libraries:
 
 The Rust parts have tests: in `src-tauri`, run `cargo test`.
 
-### Downloading the desktop app (built by GitHub)
+### Releases: the desktop app built by GitHub
 
 GitHub builds the desktop app for all three systems (you cannot build the Mac version on
-Windows): the workflow `.github/workflows/desktop.yml` runs on a Windows, a Mac and a Linux
-computer at GitHub every time the app changes on `main` (or by hand: **Actions** tab →
-*Desktop app* → *Run workflow*). It runs the Rust tests, asks the system for its voices (so the
-voice list is checked with the real `say` / espeak), builds the app and keeps the files for
-14 days: open the run and download them under **Artifacts** (a .zip with the app inside).
+Windows). The workflow `.github/workflows/desktop.yml` runs on a Windows, a Mac and a Linux
+computer at GitHub **only when you publish a release**. It runs the Rust tests, asks the system
+for its voices (so the voice list is checked with the real `say` / espeak), builds the app and
+adds the files to the release, where everyone can download them.
 
-- **Windows** (`training-planer-windows`): unzip it and start `Training Planer_…_x64-setup.exe`.
-  The app is not signed with a paid certificate, so Windows warns "Windows protected your PC"
-  the first time: click *More info* → *Run anyway*. Some virus scanners also warn about new,
-  unsigned programs.
-- GitHub's Macs are sometimes all busy: then the Mac job waits and may be cancelled ("not
-  acquired by Runner"). Open the run and press *Re-run jobs* → *Re-run failed jobs* later.
+Making a release:
 
-- **macOS** (`training-planer-macos`, Apple Silicon Macs = M1 and newer): open the .dmg and
+1. Choose the new version number and write it in `package.json` (`"version": "0.2.0"`). The
+   desktop app takes its version from there. Commit and push.
+2. On github.com: **Releases** → *Draft a new release* → *Choose a tag* → type `v0.2.0` (a "v"
+   plus the same number) → *Create new tag*. Write a title and what is new, then *Publish
+   release*.
+3. After about 15 minutes the files appear on the release page under **Assets**. If the tag
+   does not match `package.json`, the workflow stops with a message saying so.
+
+GitHub's Macs are sometimes all busy: then the Mac job waits and may be cancelled ("not
+acquired by Runner"). Open the run (**Actions** tab) and press *Re-run jobs* → *Re-run failed
+jobs* later.
+
+For a test build without a release: **Actions** tab → *Desktop app* → *Run workflow*. The
+files are then only on the run's page under **Artifacts** (a .zip, kept for 14 days).
+
+Installing (from the release's **Assets**):
+
+- **Windows** (`Training Planer_…_x64-setup.exe`): start it. The app is not signed with a paid
+  certificate, so Windows warns "Windows protected your PC" the first time: click *More info*
+  → *Run anyway*. Some virus scanners also warn about new, unsigned programs.
+- **macOS** (`….dmg`, Apple Silicon Macs = M1 and newer): open the .dmg and
   drag *Training Planer* into *Applications*. The app is not signed with a paid Apple
   developer account, so macOS blocks it the first time ("damaged" or "cannot be opened"). Open
   the *Terminal* app once and run `xattr -cr "/Applications/Training Planer.app"`, then start
   it normally (or: right-click the app → *Open* → *Open*).
-- **Linux** (`training-planer-linux`): the `.AppImage` runs on most systems (right-click →
+- **Linux**: the `.AppImage` runs on most systems (right-click →
   Properties → allow running as a program, or `chmod +x` it); the `.deb` installs on Debian
   and Ubuntu (`sudo apt install ./training-planer_*.deb`). The AppImage is big (about 80 MB)
   because it carries its own browser engine; the .deb uses the system's and is small.
