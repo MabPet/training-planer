@@ -118,17 +118,23 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   - Tested: cargo test (parsers, files, path checks) on Windows and Linux (Docker
     rust:1-bookworm); the JS side on Windows with testDesktopCommands. Not tried on a real
     Mac / Linux desktop yet.
-- .github/workflows/desktop.yml "Desktop app" (official actions + the gh CLI of the runners):
-  only on a published GitHub release (decided 2026-12-10) or by hand, on windows-latest (bundles nsis = …-setup.exe),
-  macos-latest (Apple Silicon, bundles app,dmg; GitHub's arm64 Macs are often busy: the job
-  may be cancelled, re-run failed jobs) and ubuntu-22.04
+- .github/workflows/release.yml "Release" (official actions + the gh CLI of the runners):
+  only on a published GitHub release (decided 2026-12-10) or by hand. Job desktop: matrix
+  windows-latest (bundles nsis = …-setup.exe), macos-latest (Apple Silicon, app,dmg; GitHub's
+  arm64 Macs are often busy: the job may be cancelled, re-run failed jobs) and ubuntu-22.04
   (appimage,deb; apt libwebkit2gtk-4.1-dev … + espeak-ng): cargo test, then the ignored test
-  finds_installed_voices (real say / espeak-ng, must find voices on Unix), npx tauri build,
-  artifacts training-planer-windows / -macos / -linux (14 days); for a release also
-  `gh release upload <tag> --clobber` (permissions contents: write). The release tag must be
-  "v" + package.json version (checked first). tauri.conf.json "version": "../package.json"
-  (the one place for the desktop version; Cargo.toml's 0.1.0 is not used for it). macOS: ad-hoc signed
-  (bundle.macOS.signingIdentity "-"), users run xattr -cr on the app once.
+  finds_installed_voices (real say / espeak-ng, must find voices on Unix), npx tauri build.
+  Job android (ubuntu-latest, setup-java temurin 21): npm ci, npx cap sync android, gradlew
+  assembleRelease (minifyEnabled true; the plugins still work, checked on the emulator),
+  zipalign + apksigner with the newest build-tools, key from secrets ANDROID_KEYSTORE_BASE64 /
+  ANDROID_KEYSTORE_PASSWORD (PKCS12, alias training-planer, made by the user with keytool;
+  never in git: .gitignore *.jks *.keystore) → dist/training-planer-<version>.apk.
+  Artifacts training-planer-windows / -macos / -linux / -android (14 days); for a release
+  also `gh release upload <tag> --clobber` (permissions contents: write).
+  Versions: package.json "version" = Android versionName = tag without "v" (both jobs check);
+  versionCode +1 per release. tauri.conf.json "version": "../package.json" (Cargo.toml's
+  0.1.0 is not used). GitHub APK (own key) and F-Droid (F-Droid's key, unless reproducible
+  builds) cannot update each other.
 - Testing: start target/debug/training-planer.exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
   --remote-debugging-port=9333 and use the Chrome DevTools protocol (http://127.0.0.1:9333/json)
   to read / screenshot the page; close the window afterwards (Stop-Process training-planer).

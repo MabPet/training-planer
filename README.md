@@ -349,32 +349,66 @@ system, so the app needs no extra libraries:
 
 The Rust parts have tests: in `src-tauri`, run `cargo test`.
 
-### Releases: the desktop app built by GitHub
+## Releases (the apps built by GitHub)
 
 GitHub builds the desktop app for all three systems (you cannot build the Mac version on
-Windows). The workflow `.github/workflows/desktop.yml` runs on a Windows, a Mac and a Linux
-computer at GitHub **only when you publish a release**. It runs the Rust tests, asks the system
-for its voices (so the voice list is checked with the real `say` / espeak), builds the app and
-adds the files to the release, where everyone can download them.
+Windows) and the Android app. The workflow `.github/workflows/release.yml` ("Release") runs on
+a Windows, a Mac and two Linux computers at GitHub **only when you publish a release**. It runs
+the Rust tests, asks the system for its voices (so the voice list is checked with the real
+`say` / espeak), builds the apps and adds the files to the release, where everyone can download
+them.
 
-Making a release:
+### One-time setup: the Android signing key
 
-1. Choose the new version number and write it in `package.json` (`"version": "0.2.0"`). The
-   desktop app takes its version from there. Commit and push.
+Android only installs updates that are signed with the same key as the installed app, so the
+app needs its own key. Make it **once** (PowerShell; it asks for a password, choose a long one,
+and for your name etc., which may stay empty):
+
+```powershell
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$HOME\Documents\training-planer-release.jks" -storetype PKCS12 -alias training-planer -keyalg RSA -keysize 4096 -validity 10000
+```
+
+**Keep the file `training-planer-release.jks` and its password safe, with a backup** (e.g. a
+USB stick and a password manager). If they are lost, nobody can get updates of the APK any
+more. Never put the file into the project folder or into git.
+
+Then give it to GitHub as two encrypted "secrets" (only the workflow can use them):
+
+1. Copy the key file as text to the clipboard:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Documents\training-planer-release.jks")) | Set-Clipboard
+   ```
+2. On github.com: your repository → **Settings** → **Secrets and variables** → **Actions** →
+   *New repository secret*: name `ANDROID_KEYSTORE_BASE64`, paste the text, *Add secret*.
+3. Another secret: name `ANDROID_KEYSTORE_PASSWORD`, the password you chose.
+
+### Making a release
+
+1. Choose the new version number and write it in **two** places, then commit and push:
+   - `package.json`: `"version": "0.2.0"` (the desktop app takes its version from there)
+   - `android/app/build.gradle`: `versionName "0.2.0"`, and raise `versionCode` by 1
+     (1 → 2 → 3 …; Android uses it to know which version is newer)
 2. On github.com: **Releases** → *Draft a new release* → *Choose a tag* → type `v0.2.0` (a "v"
    plus the same number) → *Create new tag*. Write a title and what is new, then *Publish
    release*.
-3. After about 15 minutes the files appear on the release page under **Assets**. If the tag
-   does not match `package.json`, the workflow stops with a message saying so.
+3. After about 15 minutes the files appear on the release page under **Assets**. If the
+   version numbers or the tag do not match, or the Android key is missing, the workflow stops
+   with a message saying so.
 
 GitHub's Macs are sometimes all busy: then the Mac job waits and may be cancelled ("not
 acquired by Runner"). Open the run (**Actions** tab) and press *Re-run jobs* → *Re-run failed
 jobs* later.
 
-For a test build without a release: **Actions** tab → *Desktop app* → *Run workflow*. The
+For a test build without a release: **Actions** tab → *Release* → *Run workflow*. The
 files are then only on the run's page under **Artifacts** (a .zip, kept for 14 days).
 
 Installing (from the release's **Assets**):
+
+- **Android** (`training-planer-….apk`): open it on the phone and allow installing from this
+  source (the browser or file manager) when asked. An app from F-Droid is signed with
+  F-Droid's key: switching between the GitHub APK and F-Droid needs uninstalling first (export
+  your data to a sync folder before). A test ("debug") version you installed from your own PC
+  must also be uninstalled first.
 
 - **Windows** (`Training Planer_…_x64-setup.exe`): start it. The app is not signed with a paid
   certificate, so Windows warns "Windows protected your PC" the first time: click *More info*

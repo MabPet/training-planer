@@ -10,6 +10,10 @@ desktop.ini
 .idea/
 *.swp
 
+# the Android signing key (never in git! keep it safe with a backup)
+*.jks
+*.keystore
+
 # personal Claude Code settings (launch.json is shared on purpose)
 .claude/settings.local.json
 
