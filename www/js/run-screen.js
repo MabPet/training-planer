@@ -12,7 +12,7 @@ import { putCompletion, newId } from "./db.js";
 import { today } from "./dates.js";
 import { openOverlay, closeOverlay } from "./back-button.js";
 import { confirmDialog } from "./dialog.js";
-import { isAndroidApp, callNative } from "./native.js";
+import { isAndroidApp, callNative, usesDesktopCommands, callDesktop } from "./native.js";
 
 const HOLD_TO_END_MS = 1000; // how long the ▶▶| button must be held to end the session
 
@@ -358,6 +358,8 @@ async function requestWakeLock() {
     callNative("Phone", "keepScreenOn", { on: true }).catch(() => {});
     return;
   }
+  // desktop app on macOS / Linux: src-tauri/src/awake.rs (the web view's wakeLock is tried too)
+  if (usesDesktopCommands) callDesktop("keep_awake", { on: true }).catch(() => {});
   try {
     if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
   } catch {
@@ -367,6 +369,7 @@ async function requestWakeLock() {
 
 function releaseWakeLock() {
   if (isAndroidApp) callNative("Phone", "keepScreenOn", { on: false }).catch(() => {});
+  if (usesDesktopCommands) callDesktop("keep_awake", { on: false }).catch(() => {});
   if (wakeLock) wakeLock.release();
   wakeLock = null;
 }

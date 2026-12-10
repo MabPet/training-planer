@@ -108,7 +108,10 @@ function showSyncStatus(status) {
   problems.hidden = true;
   problems.innerHTML = "";
 
-  if (status.state === "off") {
+  if (status.pickError) {
+    // the desktop app could not show a folder picker (e.g. Linux without zenity or kdialog)
+    text.textContent = `Could not open the folder picker (${status.pickError}).`;
+  } else if (status.state === "off") {
     text.textContent = "Not syncing. Your data is only on this device.";
   } else if (status.state === "needs-permission") {
     text.textContent = `Folder "${name}": the browser needs your OK again. Press "Allow and sync".`;

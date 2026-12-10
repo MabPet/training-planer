@@ -19,16 +19,16 @@
 // It runs at the start, when the app comes back to the foreground and shortly after
 // something was saved.
 //
-// Which apps can use it: Chrome and Edge (File System Access API) and the Android app
-// (its own plugin, FolderPlugin.java). Firefox and Safari cannot pick a folder; the desktop
-// app gets its own way later.
+// Which apps can use it: Chrome and Edge (File System Access API), the Android app
+// (its own plugin, FolderPlugin.java) and the desktop app (Windows: like Edge; macOS and
+// Linux: its own commands, src-tauri/src/folder.rs). Firefox and Safari cannot pick a folder.
 
 import {
   getAllSessions, putSession, getAllPlans, putPlan, getAllCompletions, putCompletion,
   getSessionOrder, putSessionOrder, getMeta, setMeta,
 } from "./db.js";
 import { calendarFileText, CALENDAR_FILE } from "./ics.js";
-import { isAndroidApp, callNative } from "./native.js";
+import { isAndroidApp, callNative, usesDesktopCommands, callDesktop } from "./native.js";
 
 const KINDS = [
   { folder: "session", getAll: getAllSessions, put: putSession },
@@ -62,7 +62,7 @@ function setStatus(newStatus) {
 }
 
 export function syncSupported() {
-  return isAndroidApp || "showDirectoryPicker" in window;
+  return isAndroidApp || usesDesktopCommands || "showDirectoryPicker" in window;
 }
 
 export function folderName() {
@@ -162,11 +162,35 @@ function androidFolder(saved) {
   };
 }
 
+// Desktop app on macOS and Linux: the own commands in src-tauri/src/folder.rs.
+// `saved` = { desktopPath, name }; desktopPath is the folder's full path.
+function desktopFolder(saved) {
+  const folder = saved.desktopPath;
+  return {
+    name: saved.name,
+    saved,
+    async allowed() {
+      return callDesktop("folder_access", { folder });
+    },
+    async list(sub) {
+      const files = await callDesktop("folder_list", { folder, sub });
+      return files.map(([name, text]) => ({ name, text }));
+    },
+    async read(path) {
+      return callDesktop("folder_read", { folder, path });
+    },
+    async write(path, text) {
+      await callDesktop("folder_write", { folder, path, content: text });
+    },
+  };
+}
+
 // What is saved in IndexedDB → the folder object (or null)
 function folderFrom(saved) {
   if (!saved) return null;
   if (isAndroidApp) return saved.androidUri ? androidFolder(saved) : null;
-  return saved.androidUri ? null : browserFolder(saved);
+  if (usesDesktopCommands) return saved.desktopPath ? desktopFolder(saved) : null;
+  return saved.androidUri || saved.desktopPath ? null : browserFolder(saved);
 }
 
 // All *.json files in a subfolder: [{ fileName, data }]. Broken files are skipped.
@@ -276,6 +300,7 @@ async function runSync(ask) {
     if (!(await folder.allowed(ask))) {
       // the browser can ask again; Android lost the access (folder moved or deleted)
       if (isAndroidApp) setStatus({ state: "error", message: "no access any more" });
+      else if (usesDesktopCommands) setStatus({ state: "error", message: "the folder is missing" });
       else setStatus({ state: "needs-permission" });
       return;
     }
@@ -290,8 +315,8 @@ async function runSync(ask) {
     // show the new data on the page that is open
     if (changedHere) window.dispatchEvent(new Event("sync-changed-data"));
   } catch (error) {
-    // e.g. the folder was deleted or moved
-    setStatus({ state: "error", message: error.message });
+    // e.g. the folder was deleted or moved (the desktop app's commands reject with a text)
+    setStatus({ state: "error", message: error.message || String(error) });
   }
 }
 
@@ -323,6 +348,17 @@ export async function chooseFolder() {
       const picked = await callNative("Folder", "pick");
       if (!picked.uri) return; // the user closed the folder picker
       folder = androidFolder({ androidUri: picked.uri, name: picked.name });
+    } else if (usesDesktopCommands) {
+      let picked;
+      try {
+        picked = await callDesktop("folder_pick");
+      } catch (error) {
+        // e.g. Linux without a folder picker program
+        setStatus({ ...status, pickError: String(error) });
+        return;
+      }
+      if (!picked) return; // the user closed the folder picker
+      folder = desktopFolder({ desktopPath: picked[0], name: picked[1] });
     } else {
       folder = browserFolder(
         await window.showDirectoryPicker({ id: "training-planer-sync", mode: "readwrite" })

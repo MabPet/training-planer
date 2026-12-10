@@ -1,0 +1,91 @@
+# Builds the desktop app (Tauri) for macOS and Linux and runs its tests there.
+#
+# Runs on GitHub's servers (a Mac and a Linux computer) when something in the app changes
+# on the main branch, and can be started by hand: Actions tab -> "Desktop app (macOS, Linux)"
+# -> Run workflow. Windows is built on your own computer (npm run desktop:build).
+#
+# The finished programs are on the run's page under "Artifacts" (kept for 14 days):
+#   training-planer-macos  the .dmg (Apple Silicon Macs, M1 and newer)
+#   training-planer-linux  the .AppImage (runs on most Linux systems) and the .deb (Debian, Ubuntu)
+# They are not signed with a paid Apple / Linux key, see the README ("Desktop app") on how
+# to open them.
+
+name: Desktop app (macOS, Linux)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - "www/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+# only reading the code; nothing is published
+permissions:
+  contents: read
+
+# if two pushes come quickly after each other, only the newest is built
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false # a problem on one system does not stop the other one
+      matrix:
+        include:
+          - system: macos
+            runner: macos-latest
+            bundles: app,dmg
+            files: src-tauri/target/release/bundle/dmg/*.dmg
+          - system: linux
+            runner: ubuntu-22.04
+            bundles: appimage,deb
+            files: |
+              src-tauri/target/release/bundle/appimage/*.AppImage
+              src-tauri/target/release/bundle/deb/*.deb
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install the Linux libraries Tauri needs (and espeak-ng for the voice test)
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+            libayatana-appindicator3-dev libxdo-dev libssl-dev file espeak-ng
+
+      - name: Set up Node.js (for the Tauri command line tool)
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Set up Rust (already on GitHub's computers, made current)
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Install the Tauri command line tool (package-lock.json)
+        run: npm ci
+
+      - name: Run the Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Ask the system for its voices (say / spd-say / espeak-ng)
+        working-directory: src-tauri
+        run: cargo test --locked -- --ignored --nocapture
+
+      - name: Build the app
+        run: npx tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Upload the finished app
+        uses: actions/upload-artifact@v7
+        with:
+          name: training-planer-${{ matrix.system }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14

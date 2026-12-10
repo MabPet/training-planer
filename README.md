@@ -12,8 +12,8 @@ Free and open source (GPL-3.0). No ads, no tracking, no accounts.
 > A sync folder keeps sessions and plans in step across devices (Chrome / Edge and the Android app),
 > and the plan can be shown in calendar programs (calendar file).
 > The Android app (Capacitor) keeps the screen on, vibrates, reads names aloud, can use a
-> sync folder and keeps the timer going with the screen off. The desktop app (Tauri) has a
-> first version: a window with the app (desktop features follow).
+> sync folder and keeps the timer going with the screen off. The desktop app (Tauri) runs on
+> Windows, macOS and Linux and can do the same (sync folder, reading aloud, screen on).
 
 ## Home page
 
@@ -121,7 +121,8 @@ The bar at the bottom shows the length of the session, or what is wrong.
   next to the theme button). You can choose a voice and test it. Only voices installed on
   your device are used, never online voices, so nothing leaves your device.
   In the Android app the phone's own text-to-speech voices are used (also only offline ones);
-  on Linux you may have to install voices first.
+  the desktop app on macOS uses the Mac's voices (`say`); on Linux it uses speech-dispatcher
+  or espeak-ng, and you may have to install voices first.
 - The screen stays on while the timer screen is open (in browsers that support it).
 
 ## Run it on your computer
@@ -188,7 +189,9 @@ and choose the same folder there. The app itself sends nothing anywhere.
 - Works in the **Android app** too: *Choose folder* opens Android's folder picker; pick (or
   create) a folder and press *Use this folder* → *Allow*. The app can only use that one
   folder, and it keeps the access after a restart. Point Syncthing (or the Nextcloud app)
-  at the same folder. The desktop app will get it later.
+  at the same folder.
+- Works in the **desktop app** too (Windows: like Edge; macOS: the system's folder dialog;
+  Linux: needs the program *zenity* or *kdialog*, which most desktops have).
 - Settings (sounds, voice, theme) stay per device and are not synced.
 
 ## Calendar file (Google Calendar, Nextcloud, Etar)
@@ -307,7 +310,7 @@ A button interval (e.g. "10 push-ups") waits until you are back in the app and p
 
 ## Desktop app (Tauri)
 
-The desktop app (Windows, later macOS and Linux) is the same app from `www/` in its own
+The desktop app (Windows, macOS and Linux) is the same app from `www/` in its own
 window, made with [Tauri 2](https://tauri.app) (free and open source, MIT / Apache-2.0). It
 uses the browser engine that is already on the computer (on Windows: WebView2 from Edge), so
 it stays small. The files are built into the program; it loads nothing from the internet (its
@@ -334,14 +337,46 @@ npm run desktop:build
 
 On **Windows** the browser engine (WebView2) already brings the sync folder, reading names
 aloud (with the Windows voices) and keeping the screen awake, like Chrome and Edge. On macOS
-and Linux the engines cannot do all of this; that comes later as small Rust commands of the app.
+and Linux the engines cannot do this, so the app has small Rust commands of its own
+(`src-tauri/src/folder.rs`, `speech.rs`, `awake.rs`). They use programs that come with the
+system, so the app needs no extra libraries:
+
+| Feature         | macOS                         | Linux                                             |
+|-----------------|-------------------------------|---------------------------------------------------|
+| Sync folder     | the system's folder dialog    | `zenity` or `kdialog` (folder dialog)             |
+| Reading aloud   | `say` (the Mac's voices)      | `spd-say` (speech-dispatcher) or `espeak-ng`      |
+| Screen stays on | `caffeinate`                  | `gnome-session-inhibit` or `systemd-inhibit`      |
+
+The Rust parts have tests: in `src-tauri`, run `cargo test`.
+
+### macOS and Linux versions (built by GitHub)
+
+You cannot build the Mac version on Windows, so GitHub does it: the workflow
+`.github/workflows/desktop.yml` runs on a Mac and on a Linux computer at GitHub every time the
+app changes on `main` (or by hand: **Actions** tab → *Desktop app (macOS, Linux)* → *Run
+workflow*). It runs the Rust tests, asks the system for its voices (so the voice list is
+checked with the real `say` / espeak), builds the app and keeps the files for 14 days: open the
+run and download them under **Artifacts** (a .zip with the app inside).
+
+- **macOS** (`training-planer-macos`, Apple Silicon Macs = M1 and newer): open the .dmg and
+  drag *Training Planer* into *Applications*. The app is not signed with a paid Apple
+  developer account, so macOS blocks it the first time ("damaged" or "cannot be opened"). Open
+  the *Terminal* app once and run `xattr -cr "/Applications/Training Planer.app"`, then start
+  it normally (or: right-click the app → *Open* → *Open*).
+- **Linux** (`training-planer-linux`): the `.AppImage` runs on most systems (right-click →
+  Properties → allow running as a program, or `chmod +x` it); the `.deb` installs on Debian
+  and Ubuntu.
+
+What to try there: *Settings → Choose folder* (the system's folder dialog opens, files appear
+in the folder), *Read interval names aloud → Test the voice* (you hear a voice), and start a
+session and leave the computer alone (the screen should not dim).
 
 ## Project folders
 
 | Folder        | What is inside                                       |
 |---------------|------------------------------------------------------|
 | `www/`        | The whole app (HTML, CSS, JavaScript)                |
-| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete), `sync.js` is the sync folder, `ics.js` makes the calendar file, `native.js` calls the Android app's own Java plugins |
+| `www/js/`     | `app.js` starts the app, `presets.js` holds the example sessions, `session-code.js` turns sessions into text code, `steps.js` turns a session into a flat list of steps, `timer.js` is the timer engine, `sound.js` makes the beeps, `run-screen.js` is the running screen, `editor.js` is the session editor, `db.js` saves data in IndexedDB, `dialog.js` shows "Are you sure?" questions, `list-drag.js` lets you drag session cards, `home.js` is the home page, `plan.js` calculates what is due in a training plan, `plan-page.js` is the plan list and plan editor, `dates.js` has date helpers, `calendar.js` is the calendar, `names.js` keeps session names unique, `settings.js` saves the settings and runs the Settings page, `speech.js` reads text aloud, `back-button.js` makes the back button close editors, the running screen and dialogs, `icons.js` draws the small line icons (Edit, Duplicate, Delete), `sync.js` is the sync folder, `ics.js` makes the calendar file, `native.js` calls the Android app's own Java plugins and the desktop app's Rust commands |
 | `www/css/`    | Styles, light and dark theme                         |
 | `www/icons/`  | App icon (a stopwatch and a whistle): `icon.svg` is the original, the PNGs (192 and 512 pixels, and a "maskable" one for Android) are made from it |
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |
@@ -350,7 +385,9 @@ and Linux the engines cannot do all of this; that comes later as small Rust comm
 
 `android/` is the Android project (made by Capacitor, only packaging); `package.json` and
 `capacitor.config.json` belong to it. `src-tauri/` is the desktop app (Tauri, only packaging:
-`tauri.conf.json` = window and settings, `src/lib.rs` = the small Rust program, `icons/` = made
+`tauri.conf.json` = window and settings, `src/lib.rs` = the small Rust program, `src/folder.rs`,
+`src/speech.rs` and `src/awake.rs` = sync folder, reading aloud and screen on for macOS and
+Linux, `icons/` = made
 from `www/icons/icon.svg` with `npx tauri icon`).
 
 ## License

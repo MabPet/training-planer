@@ -90,7 +90,8 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
 - Tauri 2 (MIT / Apache-2.0), approved by the user (2026-12-09): @tauri-apps/cli 2.13.0 (exact,
   dev dependency) and the Rust crates tauri 2.13 + tauri-build 2.8 only (src-tauri/Cargo.toml;
   the template's serde / serde_json / log / tauri-plugin-log were removed). No Tauri plugins;
-  desktop features become own small Rust commands in src-tauri/src/lib.rs (ask first).
+  desktop features are own small Rust commands (src-tauri/src/*.rs, registered in lib.rs;
+  ask first). No serde: commands take / return plain types (String, bool, Option, Vec, tuples).
 - tauri.conf.json: identifier io.github.mabpet.trainingplaner, frontendDist ../www (no build
   commands), window 1000x800 (min 360x480), strict CSP (default-src 'self', no network;
   connect-src only ipc). Icons: src-tauri/icons (32, 128, 128@2x, icns, ico) made with
@@ -101,8 +102,28 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   window.__TAURI_INTERNALS__ exists.
 - Windows (WebView2, Chromium): showDirectoryPicker, speechSynthesis with the Windows voices
   (localService) and navigator.wakeLock all work, so sync.js / speech.js / run-screen.js need
-  nothing extra there. macOS (WKWebView) and Linux (WebKitGTK) lack them: later own commands
-  (sync folder object in sync.js like androidFolder).
+  nothing extra there. macOS (WKWebView) and Linux (WebKitGTK) lack them: own commands
+  (built 2026-12-10), run with std::process programs that come with the system (no crates):
+  - folder.rs: folder_pick → [path, name] | null (macOS osascript "choose folder"; Linux
+    zenity / kdialog, KDE first on KDE), folder_access, folder_list → [[name, text|null]],
+    folder_read → text|null, folder_write (temp file + rename). Paths: plain names only.
+    sync.js desktopFolder({ desktopPath, name }).
+  - speech.rs: speech_voices → [[id, name, lang]] (ids "say:Name", "spd:Name",
+    "espeak-ng:lang"), speech_speak({ text, voice }), speech_stop. speech.js `own` = "desktop".
+  - awake.rs: keep_awake({ on }) → bool (caffeinate -d -i -w pid; Linux gnome-session-inhibit
+    or systemd-inhibit running `cat`, ends when stdin closes). run-screen.js also tries wakeLock.
+  - native.js: isDesktopApp, usesDesktopCommands (not Windows, or localStorage
+    testDesktopCommands = "1" for testing on Windows), callDesktop(command, args) =
+    __TAURI_INTERNALS__.invoke (rejects with a text).
+  - Tested: cargo test (parsers, files, path checks) on Windows and Linux (Docker
+    rust:1-bookworm); the JS side on Windows with testDesktopCommands. Not tried on a real
+    Mac / Linux desktop yet.
+- .github/workflows/desktop.yml (official actions only): on push to main (src-tauri/, www/,
+  package*.json) or by hand, on macos-latest (Apple Silicon, bundles app,dmg) and ubuntu-22.04
+  (appimage,deb; apt libwebkit2gtk-4.1-dev … + espeak-ng): cargo test, then the ignored test
+  finds_installed_voices (real say / espeak-ng, must find voices on Unix), npx tauri build,
+  artifacts training-planer-macos / -linux (14 days). macOS: ad-hoc signed
+  (bundle.macOS.signingIdentity "-"), users run xattr -cr on the app once.
 - Testing: start target/debug/training-planer.exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
   --remote-debugging-port=9333 and use the Chrome DevTools protocol (http://127.0.0.1:9333/json)
   to read / screenshot the page; close the window afterwards (Stop-Process training-planer).
@@ -173,8 +194,8 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   Fixed UIDs (planId-entryId-day, completion id, planId-flexible-unitStart), floating local
   times, read-only. Users subscribe to it via a Nextcloud share link (Nextcloud Calendar,
   DAVx⁵ / ICSx⁵ → Etar, Google "From URL"). No CalDAV writing (would need network + passwords).
-- Android: done (FolderPlugin, see Android app). Next: Tauri needs its own folder object in
-  sync.js (same functions as browserFolder / androidFolder).
+- Android: done (FolderPlugin, see Android app). Desktop: done (Windows like Edge; macOS /
+  Linux desktopFolder, see Desktop app).
 
 ## Features (version 1)
 - Create, edit, delete and duplicate different types of sessions
@@ -306,8 +327,8 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   only voices installed on the device (localService), never online voices; the voice is
   always set explicitly. Spoken: the interval name at each change (also when skipping while
   paused) and "Finished". Stops on pause and close.
-  Android app: the own SpeechPlugin (the WebView has no speech synthesis). Linux often has
-  no voices.
+  Android app: the own SpeechPlugin (the WebView has no speech synthesis). Desktop app on
+  macOS / Linux: speech.rs. Linux often has no voices.
 - Controls while running: only Pause.
 - Controls while paused (works like a video player):
   - Play: continue where it was paused
