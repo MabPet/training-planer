@@ -413,7 +413,7 @@ Installing (from the release's **Assets**):
 - **Windows** (`Training Planer_…_x64-setup.exe`): start it. The app is not signed with a paid
   certificate, so Windows warns "Windows protected your PC" the first time: click *More info*
   → *Run anyway*. Some virus scanners also warn about new, unsigned programs.
-- **macOS** (`….dmg`, Apple Silicon Macs = M1 and newer): open the .dmg and
+- **macOS** (`….dmg`, for all Macs: Apple Silicon and Intel): open the .dmg and
   drag *Training Planer* into *Applications*. The app is not signed with a paid Apple
   developer account, so macOS blocks it the first time ("damaged" or "cannot be opened"). Open
   the *Terminal* app once and run `xattr -cr "/Applications/Training Planer.app"`, then start
