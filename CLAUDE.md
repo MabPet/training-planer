@@ -85,6 +85,16 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   user's own "Medium_Tablet" may run at the same time: always use adb -s <serial>
   (adb -s X emu avd name shows which is which). Screenshots with adb exec-out screencap -p
   through the Bash tool (PowerShell breaks binary output).
+- F-Droid (2026-12-11): store page from fastlane/metadata/android/en-US (title,
+  short_description ≤ 80, full_description, images/icon.png, images/phoneScreenshots/1-6.png,
+  changelogs/<versionCode>.txt). Recipe copies in fdroid/ (metadata/io.github.mabpet.trainingplaner.yml,
+  srclibs/Capacitor.yml) for a merge request to gitlab.com/fdroid/fdroiddata: no Node / npm
+  on F-Droid (Capacitor CLI needs Node 24): prebuild copies www to assets/public, writes
+  capacitor.config.json / capacitor.plugins.json "[]", and points capacitor.settings.gradle to
+  the srclib Capacitor@<version> (github ionic-team/capacitor, android/capacitor = same code as
+  the npm package). No cordova.js / config.xml needed (no Cordova plugins). JDK 21 via sudo.
+  Tested: that build runs on the emulator; fdroid lint passes. UpdateCheckMode Tags,
+  AutoUpdateMode Version. Changing the Capacitor version = also change the srclib in fdroiddata.
 
 ## Desktop app (Tauri)
 - Tauri 2 (MIT / Apache-2.0), approved by the user (2026-12-09): @tauri-apps/cli 2.13.0 (exact,

@@ -1,0 +1,37 @@
+<p>Training Planer is an interval timer and training planner for HIIT, strength training, breathing exercises and meditation. It works completely offline: no ads, no tracking, no accounts, and it does not even have the permission to go online.</p>
+
+<p><b>Sessions</b></p>
+<ul>
+<li>Timed intervals, button intervals (press when you are done, e.g. after 10 push-ups; counts up) and breathing intervals</li>
+<li>Loops, also loops inside loops (e.g. 3 Tabata sets), with names that change each round</li>
+<li>"Skip in last round", e.g. no rest after the last round</li>
+<li>Sessions inside other sessions, e.g. the same warm-up in several workouts</li>
+<li>Edit with blocks (drag and drop) or with a short text code</li>
+<li>Example sessions: Tabata, Tabata (3 sets), Wim Hof breathing, Push-ups &amp; squats</li>
+</ul>
+
+<p><b>During a workout</b></p>
+<ul>
+<li>A very large countdown, readable from a distance</li>
+<li>Beeps before and at each interval change, and vibration</li>
+<li>A breathing sound that rises and falls with your breath</li>
+<li>Interval names read aloud with the voices installed on your phone (never online voices)</li>
+<li>Pause, skip back and forward like a video player</li>
+<li>The screen stays on, and the timer keeps running with the screen off</li>
+</ul>
+
+<p><b>Training plans and calendar</b></p>
+<ul>
+<li>Fixed sessions on certain days (optionally at a set time) and flexible ones (e.g. "2 HIIT sessions per week")</li>
+<li>Several plans at the same time; the home page shows what is due today and this week</li>
+<li>A calendar with done, planned and missed sessions</li>
+</ul>
+
+<p><b>Your data stays yours</b></p>
+<ul>
+<li>Everything is stored on your device</li>
+<li>Optional sync folder: share sessions and plans between devices with Syncthing, Nextcloud or similar</li>
+<li>Calendar file (.ics) to see your plan in your calendar app</li>
+</ul>
+
+<p>Light and dark theme. The same app also runs in the browser and on Windows, macOS and Linux. Free and open source (GPL-3.0).</p>

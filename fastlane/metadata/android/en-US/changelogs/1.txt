@@ -1,0 +1,1 @@
+First version: interval timer with timed, button and breathing intervals, loops, block and code editor, training plans, calendar, sync folder, reading names aloud, timer with the screen off.

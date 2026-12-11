@@ -388,6 +388,8 @@ Then give it to GitHub as two encrypted "secrets" (only the workflow can use the
    - `package.json`: `"version": "0.2.0"` (the desktop app takes its version from there)
    - `android/app/build.gradle`: `versionName "0.2.0"`, and raise `versionCode` by 1
      (1 → 2 → 3 …; Android uses it to know which version is newer)
+   - `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (e.g. `3.txt`): what is
+     new, in a few short sentences (F-Droid shows it; at most 500 characters)
 2. On github.com: **Releases** → *Draft a new release* → *Choose a tag* → type `v0.2.0` (a "v"
    plus the same number) → *Create new tag*. Write a title and what is new, then *Publish
    release*.
@@ -427,6 +429,28 @@ What to try there: *Settings → Choose folder* (the system's folder dialog open
 in the folder), *Read interval names aloud → Test the voice* (you hear a voice), and start a
 session and leave the computer alone (the screen should not dim).
 
+## F-Droid
+
+F-Droid builds the Android app itself, from the source code of each release tag, and signs
+it with its own key. It learns about the app from a "recipe" file in its own repository
+[fdroiddata](https://gitlab.com/fdroid/fdroiddata) on GitLab. Copies of the files for it are
+in `fdroid/`:
+
+- `fdroid/metadata/io.github.mabpet.trainingplaner.yml`: the recipe. F-Droid does not have
+  Node 24, so instead of `npx cap sync` it copies `www/` into the Android app by itself and
+  takes Capacitor's Android library from Capacitor's source code (the "srclib").
+- `fdroid/srclibs/Capacitor.yml`: where Capacitor's source code is (new in fdroiddata).
+
+The store page (name, texts, icon, screenshots, "What's new") comes from
+`fastlane/metadata/android/en-US/` in this repository; F-Droid reads it from the release
+tag. Screenshots: `images/phoneScreenshots/1.png`, `2.png`, … (taken on the emulator).
+
+Updates: F-Droid checks the tags about once a day. A new tag `v0.2.0` with matching
+`versionName` / `versionCode` in `android/app/build.gradle` is built automatically
+(`UpdateCheckMode: Tags`, `AutoUpdateMode: Version`), usually within a few days. If Capacitor
+gets a new version, the srclib line in the recipe (`Capacitor@9.1.1`) must be changed in
+fdroiddata too.
+
 ## Project folders
 
 | Folder        | What is inside                                       |
@@ -438,6 +462,8 @@ session and leave the computer alone (the screen should not dim).
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |
 
 `.github/workflows/pages.yml` publishes the web app on GitHub Pages.
+`fastlane/` holds the texts and pictures for the F-Droid page, `fdroid/` copies of the F-Droid
+recipe (see "F-Droid").
 
 `android/` is the Android project (made by Capacitor, only packaging); `package.json` and
 `capacitor.config.json` belong to it. `src-tauri/` is the desktop app (Tauri, only packaging:

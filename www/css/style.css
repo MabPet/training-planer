@@ -458,6 +458,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   margin: 0;
   padding: 0;
   display: grid;
+  /* the column never gets wider than the screen (otherwise the widest block, e.g. one
+     inside two loops, makes every block wider than a phone screen) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -484,6 +487,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 
 .block-head {
   display: flex;
+  flex-wrap: wrap; /* on narrow screens the buttons go to a second line */
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -501,6 +505,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .block-actions {
   display: flex;
   gap: 0.25rem;
+  margin-left: auto; /* stays on the right, also on its own line */
 }
 
 .block-actions .icon-button,
@@ -517,6 +522,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   gap: 0.75rem;
   align-items: start;
 }
+
+.block-fields > * { min-width: 0; }
 
 .names-field {
   flex: 1 1 14rem;
