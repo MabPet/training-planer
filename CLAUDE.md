@@ -87,14 +87,18 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   through the Bash tool (PowerShell breaks binary output).
 - F-Droid (2026-12-11): store page from fastlane/metadata/android/en-US (title,
   short_description ≤ 80, full_description, images/icon.png, images/phoneScreenshots/1-6.png,
-  changelogs/<versionCode>.txt). Recipe copies in fdroid/ (metadata/io.github.mabpet.trainingplaner.yml,
-  srclibs/Capacitor.yml) for a merge request to gitlab.com/fdroid/fdroiddata: no Node / npm
-  on F-Droid (Capacitor CLI needs Node 24): prebuild copies www to assets/public, writes
-  capacitor.config.json / capacitor.plugins.json "[]", and points capacitor.settings.gradle to
-  the srclib Capacitor@<version> (github ionic-team/capacitor, android/capacitor = same code as
-  the npm package). No cordova.js / config.xml needed (no Cordova plugins). JDK 21 via sudo.
-  Tested: that build runs on the emulator; fdroid lint passes. UpdateCheckMode Tags,
-  AutoUpdateMode Version. Changing the Capacitor version = also change the srclib in fdroiddata.
+  changelogs/<versionCode>.txt). Recipe copy: fdroid/metadata/io.github.mabpet.trainingplaner.yml
+  (merge request to gitlab.com/fdroid/fdroiddata; commit = full hash of the tag).
+  Reproducible build (decided 2026-12-11, from 0.1.2): Binaries = GitHub release APK,
+  AllowedAPKSigningKeys = our cert SHA-256, so F-Droid ships our signature. Both GitHub and
+  F-Droid: Debian Trixie + Debian openjdk-21, scripts/prepare-android.sh (no Node: copies www to
+  assets/public, capacitor.config.json, capacitor.plugins.json "[]", writes
+  capacitor.settings.gradle → android/capacitor-src = git submodule ionic-team/capacitor at
+  the Capacitor version; keep it equal to package.json), app/build.gradle: ArtProfile tasks
+  off, vcsInfo.include false, dependenciesInfo off. Sign with apksigner from build-tools 34,
+  no zipalign (Gradle output is aligned; only zipalign -c). Tested: Docker builds in 2 paths
+  with 1 / 8 cores were identical; apksigcopier compare matched. UpdateCheckMode Tags,
+  AutoUpdateMode Version.
 
 ## Desktop app (Tauri)
 - Tauri 2 (MIT / Apache-2.0), approved by the user (2026-12-09): @tauri-apps/cli 2.13.0 (exact,
@@ -136,9 +140,11 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   ubuntu-22.04 (appimage,deb as two artifacts training-planer-linux-appimage / -deb;
   apt libwebkit2gtk-4.1-dev … + espeak-ng): cargo test, then the ignored test
   finds_installed_voices (real say / espeak-ng, must find voices on Unix), npx tauri build.
-  Job android (ubuntu-latest, setup-java temurin 21): npm ci, npx cap sync android, gradlew
-  assembleRelease (minifyEnabled true; the plugins still work, checked on the emulator),
-  zipalign + apksigner with the newest build-tools, key from secrets ANDROID_KEYSTORE_BASE64 /
+  Job android (container debian:trixie, apt openjdk-21, Android cmdline-tools by SHA-256,
+  checkout with submodules): scripts/prepare-android.sh, gradlew assembleRelease
+  (minifyEnabled true; the plugins still work, checked on the emulator), zipalign -c +
+  apksigner from build-tools 34 (reproducible for F-Droid), also uploads the unsigned APK;
+  job android-release uploads to the release (no gh in the container). Key from secrets ANDROID_KEYSTORE_BASE64 /
   ANDROID_KEYSTORE_PASSWORD (PKCS12, alias training-planer, made by the user with keytool;
   never in git: .gitignore *.jks *.keystore) → dist/training-planer-<version>.apk.
   Artifacts training-planer-windows / -macos / -linux-appimage / -linux-deb / -android (14 days); for a release

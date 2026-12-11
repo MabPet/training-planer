@@ -431,15 +431,33 @@ session and leave the computer alone (the screen should not dim).
 
 ## F-Droid
 
-F-Droid builds the Android app itself, from the source code of each release tag, and signs
-it with its own key. It learns about the app from a "recipe" file in its own repository
-[fdroiddata](https://gitlab.com/fdroid/fdroiddata) on GitLab. Copies of the files for it are
-in `fdroid/`:
+F-Droid builds the Android app itself, from the source code of each release tag. The build
+is **reproducible**: GitHub (the release workflow) and F-Droid build exactly the same file,
+byte for byte. F-Droid compares its build with the APK on the GitHub release and, if they
+match, publishes **our** signed APK. So the app from GitHub and the app from F-Droid carry
+the same signature and can update each other. If they do not match, F-Droid skips that
+version.
 
-- `fdroid/metadata/io.github.mabpet.trainingplaner.yml`: the recipe. F-Droid does not have
-  Node 24, so instead of `npx cap sync` it copies `www/` into the Android app by itself and
-  takes Capacitor's Android library from Capacitor's source code (the "srclib").
-- `fdroid/srclibs/Capacitor.yml`: where Capacitor's source code is (new in fdroiddata).
+How both sides build the same app:
+
+- `scripts/prepare-android.sh` prepares `android/` without Node (F-Droid has no Node 24, which
+  Capacitor's tool needs): it copies `www/` into the app and takes Capacitor's Android
+  library from `android/capacitor-src`, a **git submodule** with Capacitor's source code at
+  version 9.1.1 (the same code as the npm package). GitHub and F-Droid both run it.
+- Both build on Debian Trixie with Debian's Java 21.
+- `android/app/build.gradle` turns off what comes out different on every build (the
+  "baseline profile") and leaves git information out of the APK.
+- The APK is signed with `apksigner` from build-tools 34 and not changed in any other way
+  (newer apksigner versions do not work with F-Droid's check).
+
+Tested: two builds in different folders with 1 and 8 CPU cores gave the same file, and
+F-Droid's tool `apksigcopier compare` accepted a signed build against the other build.
+
+The recipe for F-Droid's repository [fdroiddata](https://gitlab.com/fdroid/fdroiddata) on
+GitLab is copied in `fdroid/metadata/io.github.mabpet.trainingplaner.yml`. It names the
+GitHub APK (`Binaries`) and the fingerprint of our signing certificate
+(`AllowedAPKSigningKeys`). F-Droid wants the full commit hash of the release tag in
+`commit:` (`git rev-parse v0.2.0^{commit}`).
 
 The store page (name, texts, icon, screenshots, "What's new") comes from
 `fastlane/metadata/android/en-US/` in this repository; F-Droid reads it from the release
@@ -447,9 +465,15 @@ tag. Screenshots: `images/phoneScreenshots/1.png`, `2.png`, … (taken on the em
 
 Updates: F-Droid checks the tags about once a day. A new tag `v0.2.0` with matching
 `versionName` / `versionCode` in `android/app/build.gradle` is built automatically
-(`UpdateCheckMode: Tags`, `AutoUpdateMode: Version`), usually within a few days. If Capacitor
-gets a new version, the srclib line in the recipe (`Capacitor@9.1.1`) must be changed in
-fdroiddata too.
+(`UpdateCheckMode: Tags`, `AutoUpdateMode: Version`), usually within a few days.
+
+Updating Capacitor later: change the versions in `package.json` and move the submodule to the
+same version (`git -C android/capacitor-src fetch --tags` and
+`git -C android/capacitor-src checkout 9.2.0`, then commit).
+
+After cloning this repository, get the submodule with `git submodule update --init` (or
+clone with `git clone --recursive`). It is only needed for release builds; `npm run sync` and
+Android Studio use the npm package in `node_modules/`.
 
 ## Project folders
 
@@ -462,8 +486,9 @@ fdroiddata too.
 | `www/sw.js`, `www/manifest.webmanifest` | Offline support (service worker) and app name / icons for installing |
 
 `.github/workflows/pages.yml` publishes the web app on GitHub Pages.
-`fastlane/` holds the texts and pictures for the F-Droid page, `fdroid/` copies of the F-Droid
-recipe (see "F-Droid").
+`fastlane/` holds the texts and pictures for the F-Droid page, `fdroid/` a copy of the F-Droid
+recipe, `scripts/prepare-android.sh` prepares release builds, `android/capacitor-src/` is
+Capacitor's source code (git submodule; see "F-Droid").
 
 `android/` is the Android project (made by Capacitor, only packaging); `package.json` and
 `capacitor.config.json` belong to it. `src-tauri/` is the desktop app (Tauri, only packaging:

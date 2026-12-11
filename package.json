@@ -1,6 +1,6 @@
 {
   "name": "training-planer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Interval timer, sessions and training plans. Works offline, no accounts, no tracking.",
   "license": "GPL-3.0-or-later",

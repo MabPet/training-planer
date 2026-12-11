@@ -1,0 +1,3 @@
+[submodule "android/capacitor-src"]
+	path = android/capacitor-src
+	url = https://github.com/ionic-team/capacitor.git

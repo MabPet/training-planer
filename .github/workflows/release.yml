@@ -140,18 +140,36 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    # Built inside Debian Trixie with Debian's Java 21, like F-Droid's build server, so F-Droid
+    # gets exactly the same APK when it builds the same tag ("reproducible build"; F-Droid
+    # then shows this APK with our signature). See scripts/prepare-android.sh and the README.
+    container: debian:trixie
     defaults:
       run:
         shell: bash
+    env:
+      ANDROID_HOME: /opt/android-sdk
+      # Google's Android command-line tools (sdkmanager), checked by their SHA-256
+      CMDLINE_TOOLS: commandlinetools-linux-17093898_latest.zip
+      CMDLINE_TOOLS_SHA256: c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3
+      # apksigner from build-tools 34: F-Droid's signature check does not work with newer ones
+      BUILD_TOOLS: "34.0.0"
     steps:
-      - name: Get the code
+      - name: Install Java 21, git and unzip (Debian packages)
+        run: |
+          apt-get update
+          apt-get install -y -o Acquire::Retries=10 --no-install-recommends openjdk-21-jdk-headless git ca-certificates curl unzip
+
+      - name: Get the code (with Capacitor's source in android/capacitor-src)
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Check the version numbers (package.json, build.gradle, release tag)
         run: |
-          version=$(node -p "require('./package.json').version")
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
           android=$(sed -n 's/^ *versionName "\(.*\)"/\1/p' android/app/build.gradle)
-          if [ "$android" != "$version" ]; then
+          if [ -z "$version" ] || [ "$android" != "$version" ]; then
             echo "::error::android/app/build.gradle has versionName \"$android\", but package.json says $version. Make them the same (and raise versionCode by 1)."
             exit 1
           fi
@@ -161,25 +179,24 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Set up Java 21 (for Gradle, the Android build tool)
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Set up Node.js (for Capacitor)
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-
-      - name: Install Capacitor (package-lock.json) and copy www/ into the Android project
+      - name: Install the Android SDK (platform and build-tools)
         run: |
-          npm ci
-          npx cap sync android
+          curl -sSfL -o /tmp/tools.zip "https://dl.google.com/android/repository/$CMDLINE_TOOLS"
+          echo "$CMDLINE_TOOLS_SHA256  /tmp/tools.zip" | sha256sum -c -
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          unzip -q /tmp/tools.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null
+          compile=$(sed -n 's/^ *compileSdkVersion = \([0-9]*\)/\1/p' android/variables.gradle)
+          "$sdk" --install "platforms;android-$compile" "build-tools;$BUILD_TOOLS" > /dev/null
+
+      - name: Copy www/ into the Android project (scripts/prepare-android.sh, the same as F-Droid)
+        run: sh scripts/prepare-android.sh
 
       - name: Build the app (not signed yet)
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: ./gradlew --no-daemon assembleRelease
 
       - name: Sign the app with the app's own key (from the GitHub secrets)
         env:
@@ -190,25 +207,48 @@ jobs:
             echo "::error::The signing key is missing: add the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (see the README, Releases)."
             exit 1
           fi
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          unsigned=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          # Gradle already aligns the APK. It must not be changed before signing, or it no
+          # longer matches F-Droid's build: only check the alignment.
+          "$tools/zipalign" -c 4 "$unsigned"
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p dist
-          "$tools/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS \
-            --ks-key-alias training-planer --out "dist/training-planer-$VERSION.apk" "$RUNNER_TEMP/aligned.apk"
+            --ks-key-alias training-planer --out "dist/training-planer-$VERSION.apk" "$unsigned"
           rm "$RUNNER_TEMP/release.jks"
           "$tools/apksigner" verify --print-certs "dist/training-planer-$VERSION.apk"
+          mkdir -p unsigned
+          cp "$unsigned" "unsigned/training-planer-$VERSION-unsigned.apk"
 
       - name: Keep the finished app on the run's page
         uses: actions/upload-artifact@v7
         with:
           name: training-planer-android
-          path: dist/*.apk
+          path: dist/training-planer-*.apk
           if-no-files-found: error
           retention-days: 14
 
+      - name: Keep the unsigned app too (to compare builds when checking reproducibility)
+        uses: actions/upload-artifact@v7
+        with:
+          name: training-planer-android-unsigned
+          path: unsigned/*.apk
+          retention-days: 14
+
+  android-release:
+    # The Debian container has no GitHub CLI, so the upload runs on a normal runner.
+    if: github.event_name == 'release'
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the finished app
+        uses: actions/download-artifact@v7
+        with:
+          name: training-planer-android
+          path: dist
+
       - name: Add the finished app to the release
-        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
