@@ -187,7 +187,8 @@ jobs:
           unzip -q /tmp/tools.zip -d "$ANDROID_HOME/cmdline-tools"
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$sdk" --licenses > /dev/null
+          # "|| true": yes is cut off when sdkmanager ends, which must not stop this step
+          (yes || true) | "$sdk" --licenses > /dev/null
           compile=$(sed -n 's/^ *compileSdkVersion = \([0-9]*\)/\1/p' android/variables.gradle)
           "$sdk" --install "platforms;android-$compile" "build-tools;$BUILD_TOOLS" > /dev/null
 

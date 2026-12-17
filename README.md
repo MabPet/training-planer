@@ -407,9 +407,8 @@ files are then only on the run's page under **Artifacts** (a .zip, kept for 14 d
 Installing (from the release's **Assets**):
 
 - **Android** (`training-planer-….apk`): open it on the phone and allow installing from this
-  source (the browser or file manager) when asked. An app from F-Droid is signed with
-  F-Droid's key: switching between the GitHub APK and F-Droid needs uninstalling first (export
-  your data to a sync folder before). A test ("debug") version you installed from your own PC
+  source (the browser or file manager) when asked. The app from F-Droid has the same
+  signature, so you can switch between the two without uninstalling. A test ("debug") version you installed from your own PC
   must also be uninstalled first.
 
 - **Windows** (`Training Planer_…_x64-setup.exe`): start it. The app is not signed with a paid

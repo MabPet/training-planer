@@ -89,7 +89,7 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   short_description ≤ 80, full_description, images/icon.png, images/phoneScreenshots/1-6.png,
   changelogs/<versionCode>.txt). Recipe copy: fdroid/metadata/io.github.mabpet.trainingplaner.yml
   (merge request to gitlab.com/fdroid/fdroiddata; commit = full hash of the tag).
-  Reproducible build (decided 2026-12-11, from 0.1.2): Binaries = GitHub release APK,
+  Reproducible build (decided 2026-12-11, from 0.1.3): Binaries = GitHub release APK,
   AllowedAPKSigningKeys = our cert SHA-256, so F-Droid ships our signature. Both GitHub and
   F-Droid: Debian Trixie + Debian openjdk-21, scripts/prepare-android.sh (no Node: copies www to
   assets/public, capacitor.config.json, capacitor.plugins.json "[]", writes
@@ -151,8 +151,10 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   also `gh release upload <tag> --clobber` (permissions contents: write).
   Versions: package.json "version" = Android versionName = tag without "v" (both jobs check);
   versionCode +1 per release. tauri.conf.json "version": "../package.json" (Cargo.toml's
-  0.1.0 is not used). GitHub APK (own key) and F-Droid (F-Droid's key, unless reproducible
-  builds) cannot update each other.
+  0.1.0 is not used). GitHub APK and F-Droid carry the same signature (reproducible build).
+  v0.1.2 has no APK (its android job failed: `yes | sdkmanager` + pipefail = exit 141); first
+  reproducible one = 0.1.3. Test workflow changes with "Run workflow" before a release; run
+  steps locally with `bash --noprofile --norc -eo pipefail` like GitHub.
 - Testing: start target/debug/training-planer.exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
   --remote-debugging-port=9333 and use the Chrome DevTools protocol (http://127.0.0.1:9333/json)
   to read / screenshot the page; close the window afterwards (Stop-Process training-planer).
