@@ -1,5 +1,4 @@
 Categories:
-  - Sports & Health
   - Timer
   - Workout
 License: GPL-3.0-or-later
@@ -18,7 +17,7 @@ Binaries:
 Builds:
   - versionName: 0.1.4
     versionCode: 5
-    commit: v0.1.4
+    commit: 3bb989cb5c788514a204d5ee236ae05ed4a1732e
     subdir: android/app
     submodules: true
     sudo:
