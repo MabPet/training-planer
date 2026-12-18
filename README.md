@@ -443,7 +443,8 @@ How both sides build the same app:
   Capacitor's tool needs): it copies `www/` into the app and takes Capacitor's Android
   library from `android/capacitor-src`, a **git submodule** with Capacitor's source code at
   version 9.1.1 (the same code as the npm package). GitHub and F-Droid both run it.
-- Both build on Debian Trixie with Debian's Java 21.
+- Both build on Debian Trixie with Debian's Java 21. Gradle must not download another Java by
+  itself (`android/gradle.properties`); a Java 25 it once downloaded made the builds differ.
 - `android/app/build.gradle` turns off what comes out different on every build (the
   "baseline profile") and leaves git information out of the APK.
 - The APK is signed with `apksigner` from build-tools 34 and not changed in any other way

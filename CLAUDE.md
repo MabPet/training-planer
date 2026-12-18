@@ -89,13 +89,17 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   short_description ≤ 80, full_description, images/icon.png, images/phoneScreenshots/1-6.png,
   changelogs/<versionCode>.txt). Recipe copy: fdroid/metadata/io.github.mabpet.trainingplaner.yml
   (merge request to gitlab.com/fdroid/fdroiddata; commit = full hash of the tag).
-  Reproducible build (decided 2026-12-11, from 0.1.3): Binaries = GitHub release APK,
+  Reproducible build (decided 2026-12-11, from 0.1.4): Binaries = GitHub release APK,
   AllowedAPKSigningKeys = our cert SHA-256, so F-Droid ships our signature. Both GitHub and
   F-Droid: Debian Trixie + Debian openjdk-21, scripts/prepare-android.sh (no Node: copies www to
   assets/public, capacitor.config.json, capacitor.plugins.json "[]", writes
   capacitor.settings.gradle → android/capacitor-src = git submodule ionic-team/capacitor at
   the Capacitor version; keep it equal to package.json), app/build.gradle: ArtProfile tasks
-  off, vcsInfo.include false, dependenciesInfo off. Sign with apksigner from build-tools 34,
+  off, vcsInfo.include false, dependenciesInfo off. No android/gradle/gradle-daemon-jvm.properties
+  (it made Gradle download Temurin 25 → classes.dex differed from F-Droid, which deletes it;
+  v0.1.3 failed F-Droid's check for this) and gradle.properties
+  org.gradle.java.installations.auto-download=false. Recipe: no CRLF, final newline, the long
+  Binaries URL on its own indented line (fdroid rewritemeta). Sign with apksigner from build-tools 34,
   no zipalign (Gradle output is aligned; only zipalign -c). Tested: Docker builds in 2 paths
   with 1 / 8 cores were identical; apksigcopier compare matched. UpdateCheckMode Tags,
   AutoUpdateMode Version.
@@ -153,7 +157,7 @@ All app code lives in `www/`. The `android/` and `src-tauri/` folders only hold 
   versionCode +1 per release. tauri.conf.json "version": "../package.json" (Cargo.toml's
   0.1.0 is not used). GitHub APK and F-Droid carry the same signature (reproducible build).
   v0.1.2 has no APK (its android job failed: `yes | sdkmanager` + pipefail = exit 141); first
-  reproducible one = 0.1.3. Test workflow changes with "Run workflow" before a release; run
+  reproducible one = 0.1.4 (0.1.3 was built with a downloaded Java 25). Test workflow changes with "Run workflow" before a release; run
   steps locally with `bash --noprofile --norc -eo pipefail` like GitHub.
 - Testing: start target/debug/training-planer.exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
   --remote-debugging-port=9333 and use the Chrome DevTools protocol (http://127.0.0.1:9333/json)

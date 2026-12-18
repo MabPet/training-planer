@@ -1,0 +1,1 @@
+Same app as 0.1.3. The Android app is now built with exactly the same Java on GitHub and on F-Droid, so both builds match.
